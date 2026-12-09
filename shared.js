@@ -121,6 +121,7 @@
         setTimeout(function () { cb(clone(v)); }, 0);
       },
       get: function (path) { return Promise.resolve(clone(getAt(loadTree(), path))); },
+      getPublic: function (path) { return Promise.resolve(clone(getAt(loadTree(), path))); },
       // 一次寫入多個路徑（對應 Firebase 的 update(ref(db), {...})）
       commit: function (updates) {
         var tree = loadTree();
@@ -210,6 +211,17 @@
           return fb.dbMod.get(fb.dbMod.ref(fb.db, path));
         }).then(function (snap) { return snap.val(); }).catch(function (e) { throw translateError(e); });
       },
+      // 民眾查詢專用：用 REST（一般 HTTPS 請求）讀一次就結束，不載入 SDK、不佔「同時連線數」。
+      // 免費方案同時連線上限 100，SDK 的連線會一直掛著；活動現場很多人同時掃 QR 時用 REST 才不會被擋。
+      getPublic: function (path) {
+        var url = String(cfg.databaseURL).replace(/\/+$/, "") + "/" + path.split("/").map(encodeURIComponent).join("/") + ".json";
+        return fetch(url, { cache: "no-store" }).then(function (res) {
+          return res.json().then(function (body) {
+            if (!res.ok) throw translateError({ code: res.status === 401 ? "PERMISSION_DENIED" : "", message: (body && body.error) || ("HTTP " + res.status) });
+            return body;
+          });
+        }, function () { throw translateError({ code: "auth/network-request-failed" }); });
+      },
       commit: function (updates) {
         var clean = {};
         Object.keys(updates).forEach(function (k) { clean[k] = updates[k] === undefined ? null : updates[k]; });
@@ -273,6 +285,7 @@
     isOwnerEmail: isOwnerEmail,
     watch: backend.watch,
     get: backend.get,
+    getPublic: backend.getPublic,
     commit: backend.commit,
     newId: backend.newId,
     DEFAULT_SETTINGS: DEFAULT_SETTINGS,

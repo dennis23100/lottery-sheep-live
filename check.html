@@ -226,7 +226,7 @@
         $("btn").textContent = "查詢中…";
         // 一個序號查一次 public/{room}/{序號}；規則不允許整包讀取
         Promise.all(nums.map(function (num) {
-          return Store.get(Store.P + "/" + num).then(function (v) { return { num: num, hit: v }; });
+          return Store.getPublic(Store.P + "/" + num).then(function (v) { return { num: num, hit: v }; });
         })).then(function (rows) {
           var wins = rows.filter(function (x) { return x.hit; });
           $("bannerBig").textContent = wins.length
