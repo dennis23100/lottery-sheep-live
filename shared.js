@@ -190,6 +190,7 @@
         "auth/popup-blocked": "瀏覽器擋住了 Google 登入視窗，請允許這個網站開彈出視窗",
         "auth/unauthorized-domain": "這個網址還沒加進 Firebase 的「授權網域」",
         "auth/operation-not-allowed": "Firebase 還沒啟用 Google 登入方式",
+        "auth/configuration-not-found": "Firebase 還沒啟用 Google 登入：請到 Authentication →「登入方式」新增 Google 並啟用",
         "auth/user-disabled": "這個帳號已被停用",
         "auth/too-many-requests": "嘗試太多次，請稍後再試",
         "auth/network-request-failed": "網路連線失敗",
