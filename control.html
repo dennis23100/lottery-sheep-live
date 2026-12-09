@@ -282,7 +282,12 @@
             <p class="sub-title">批次匯入</p>
             <p class="hint" style="margin:0">上傳 Excel：一列一張券，一欄放姓名、一欄放五位數序號（順序不拘）。選好檔案就自動匯入，重複的序號會略過。</p>
             <input type="file" id="fileInput" accept=".xlsx,.xls,.csv" class="hidden" aria-label="選擇 Excel 名單檔案" />
-            <button type="button" id="fileBtn" class="btn-red" style="margin-top:0.5rem">上傳 Excel 檔案匯入</button>
+            <div class="row" style="margin-top:0.5rem;gap:0.5rem">
+              <button type="button" id="fileBtn" class="btn-red">上傳 Excel 檔案匯入</button>
+              <!-- 直接匯入網站上的範例名單（100 張券假資料），方便試用與排練 -->
+              <button type="button" id="sampleBtn" class="btn-gold">直接使用範例名單（100 筆假資料）</button>
+              <a class="hint" id="sampleLink" href="範例名單-100筆.xlsx" download>下載範例檔</a>
+            </div>
             <p class="msg hidden" id="fileMsg" role="status"></p>
             <p class="hint" style="margin-top:0.75rem">或直接貼上，一行一筆，例如「王小明 31245」或「31245，王小明」。</p>
             <textarea id="importText" class="field" rows="3" aria-label="批次匯入名單" placeholder="王小明 31245&#10;王小明 31246&#10;李小華 58720"></textarea>
@@ -1000,12 +1005,17 @@
         var isCsv = /\.csv$/i.test(file.name) || file.type === "text/csv";
         var rowsPromise = (isCsv || typeof XLSX === "undefined")
           ? file.text().then(function (text) { return text.split(/\r?\n/).map(function (l) { return l.split(/[,，\t]/); }); })
-          : file.arrayBuffer().then(function (buf) {
-              var wb = XLSX.read(buf, { type: "array" });
-              var sheet = wb.Sheets[wb.SheetNames[0]];
-              if (!sheet) throw new Error("讀不到檔案裡的工作表，請確認檔案內容。");
-              return XLSX.utils.sheet_to_json(sheet, { header: 1, raw: true, defval: "" });
-            });
+          : file.arrayBuffer().then(xlsxRows);
+        importRows(rowsPromise);
+      });
+      // Excel 檔內容（ArrayBuffer）→ 表格列；上傳檔案和範例名單共用
+      function xlsxRows(buf) {
+        var wb = XLSX.read(buf, { type: "array" });
+        var sheet = wb.Sheets[wb.SheetNames[0]];
+        if (!sheet) throw new Error("讀不到檔案裡的工作表，請確認檔案內容。");
+        return XLSX.utils.sheet_to_json(sheet, { header: 1, raw: true, defval: "" });
+      }
+      function importRows(rowsPromise) {
         rowsPromise.then(function (rows) {
           var parsed = rowsToLines(rows);
           if (!parsed.lines.length) throw new Error(NO_ROWS);
@@ -1013,6 +1023,16 @@
         }).catch(function (e) {
           showMsg("fileMsg", e instanceof Error ? e.message : "檔案匯入失敗，請再試一次", true);
         });
+      }
+      // 直接使用範例名單：讀網站上的「範例名單-100筆.xlsx」匯入（100 張券假資料，試用／排練用）
+      $("sampleBtn").addEventListener("click", function () {
+        if (typeof XLSX === "undefined") { showMsg("fileMsg", "Excel 元件沒有載入（需要網路），請重新整理再試。", true); return; }
+        if (rosterList.length && !window.confirm("名單裡已經有 " + rosterList.length + " 筆，範例名單會加在後面（序號重複的會略過）。要繼續嗎？")) return;
+        showMsg("fileMsg", "讀取範例名單中…");
+        importRows(fetch($("sampleLink").getAttribute("href"), { cache: "no-store" }).then(function (r) {
+          if (!r.ok) throw new Error("讀不到範例名單檔（" + r.status + "）");
+          return r.arrayBuffer();
+        }).then(xlsxRows));
       });
 
       // 清空名單（兩段式確認）
