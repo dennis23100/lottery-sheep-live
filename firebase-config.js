@@ -10,7 +10,16 @@
  * 說明：這組設定是 Firebase 設計上就會公開在網頁裡的「專案識別碼」，不是密碼；
  * 真正的保護靠 database.rules.json 的安全規則＋工作人員登入。
  */
-window.FIREBASE_CONFIG = null;
+// 正式專案 lottery-sheep-live（2026-12-09 填入）。要改回本機測試可在網址加 ?local=1
+window.FIREBASE_CONFIG = {
+  apiKey: "AIzaSyCzyJCJuaq9rgDa9KB9onz6pxKCNwNDqx4",
+  authDomain: "lottery-sheep-live.firebaseapp.com",
+  databaseURL: "https://lottery-sheep-live-default-rtdb.asia-southeast1.firebasedatabase.app",
+  projectId: "lottery-sheep-live",
+  storageBucket: "lottery-sheep-live.firebasestorage.app",
+  messagingSenderId: "1033554039609",
+  appId: "1:1033554039609:web:a04338d8ea9904b3f08ee8"
+};
 
 /* 填好後大概長這樣（以下是格式範例，不是可用的值）：
 window.FIREBASE_CONFIG = {
