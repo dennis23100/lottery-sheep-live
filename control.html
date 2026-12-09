@@ -98,6 +98,12 @@
       .chip { border-radius: 999px; background: #fff3c4; border: 1px solid var(--border); padding: 0.1rem 0.6rem; font-size: 0.875rem; font-weight: 700; }
       .chip em { font-style: normal; color: var(--dim); margin-left: 0.3rem; }
       select.field { cursor: pointer; }
+      /* 抽獎卡：名稱（不用太長）＋人數同一列、特效＋規則同一列；手機自動變一欄 */
+      .form-grid { display: grid; grid-template-columns: minmax(10rem, 17rem) 1fr; gap: 0 1rem; align-items: start; }
+      .form-grid .lbl { margin-top: 0.9rem; }
+      .fg-tier .field, .fg-rule .field { width: 100%; }
+      .tier-desc { margin: 0.3rem 0 0; font-size: 0.82rem; }
+      @media (max-width: 560px) { .form-grid { grid-template-columns: 1fr; } }
       button.chip { cursor: pointer; }
       .chip.kept { background: #e0f2fe; border-color: #7dd3fc; }
       .chip.cancelled { background: #f3f4f6; color: #9ca3af; text-decoration: line-through; }
@@ -162,37 +168,40 @@
       <p class="err hidden" id="fatal" role="alert" style="margin-top:1rem"></p>
 
       <main id="main" class="hidden">
-        <!-- 獎項設定 + 遙控 -->
+        <!-- 抽獎：獎項名稱、人數、特效等級、重複規則＋獎項清單（使用者要求：特效放在抽獎這裡、名稱欄縮短） -->
         <section class="card" aria-labelledby="formTitle">
           <h2 class="font-display" id="formTitle">這一輪要抽什麼？</h2>
-          <label class="lbl" for="prizeInput">抽獎名稱</label>
-          <input id="prizeInput" class="field" maxlength="30" placeholder="例如：三獎・咖啡券" autocomplete="off" />
-
-          <label class="lbl" for="countInput">抽取人數</label>
-          <div class="row count-row" style="margin-top:0.35rem">
-            <button type="button" class="step" id="minusBtn" aria-label="減少一位">−</button>
-            <input id="countInput" class="field" inputmode="numeric" value="1" />
-            <button type="button" class="step" id="plusBtn" aria-label="增加一位">＋</button>
-            <span class="row quick" aria-label="常用人數">
-              <button type="button" data-n="1">1</button>
-              <button type="button" data-n="3">3</button>
-              <button type="button" data-n="5">5</button>
-              <button type="button" data-n="10">10</button>
-            </span>
-          </div>
-          <div class="row" style="gap:0.75rem;margin-top:0.2rem">
-            <div class="grow">
-              <label class="lbl" for="tierSelect">特效等級</label>
-              <select id="tierSelect" class="field">
-                <option value="normal">一般獎｜喜氣模式（約 4 秒）</option>
-                <option value="bonus">加碼獎｜驚喜模式（約 6.5 秒，禮盒開啟）</option>
-                <option value="grand">大獎｜震撼模式（約 12 秒，倒數＋煙火金幣雨）</option>
-              </select>
+          <div class="form-grid">
+            <div class="fg-name">
+              <label class="lbl" for="prizeInput">抽獎名稱</label>
+              <input id="prizeInput" class="field" maxlength="30" placeholder="例如：三獎・咖啡券" autocomplete="off" />
             </div>
-            <div class="grow">
+            <div class="fg-count">
+              <label class="lbl" for="countInput">抽取人數</label>
+              <div class="row count-row" style="margin-top:0.35rem">
+                <button type="button" class="step" id="minusBtn" aria-label="減少一位">−</button>
+                <input id="countInput" class="field" inputmode="numeric" value="1" />
+                <button type="button" class="step" id="plusBtn" aria-label="增加一位">＋</button>
+                <span class="row quick" aria-label="常用人數">
+                  <button type="button" data-n="1">1</button>
+                  <button type="button" data-n="3">3</button>
+                  <button type="button" data-n="5">5</button>
+                  <button type="button" data-n="10">10</button>
+                </span>
+              </div>
+            </div>
+            <div class="fg-tier">
+              <label class="lbl" for="tierSelect">特效等級</label>
+              <div class="row" style="margin-top:0.35rem;flex-wrap:nowrap">
+                <select id="tierSelect" class="field" style="margin-top:0"></select>
+                <button type="button" class="btn-line" id="previewBtn" title="在抽獎頁播一次這個特效，不會抽出也不會記錄">▶ 試播</button>
+              </div>
+              <p class="hint tier-desc" id="tierDesc"></p>
+            </div>
+            <div class="fg-rule">
               <label class="lbl" for="uniqueSelect">重複中獎規則</label>
               <select id="uniqueSelect" class="field">
-                <option value="ticket">每張券各自抽（一人多張券可能中多次）</option>
+                <option value="ticket">每張券各自抽（一人多張可中多次）</option>
                 <option value="person">同一個人（同姓名）只能中一次</option>
               </select>
             </div>
@@ -205,6 +214,19 @@
           </div>
           <p class="status" id="status" role="status"><span class="dot"></span><span id="statusText">尚未送出設定</span></p>
           <p class="hint">遙控抽獎會用「抽獎頁目前顯示的獎項」來抽，換獎項請先按「確認並同步」。抽獎頁要先被點過一下畫面，遙控抽獎時才會有音效（瀏覽器的規定）。</p>
+
+          <!-- 獎項清單：事先排好每個獎項（名額＋特效），按「選用」帶入上面並同步 -->
+          <div class="sub">
+            <p class="sub-title" id="prizeListTitle">獎項清單 <small class="hint">事先排好，按「選用」帶入上面並同步；抽完自動扣名額</small></p>
+            <div id="prizeList"></div>
+            <div class="row" style="margin-top:0.5rem">
+              <input id="pzName" class="field" style="flex:1 1 9rem;max-width:16rem;margin-top:0" maxlength="30" placeholder="新獎項名稱" aria-label="新獎項名稱" />
+              <input id="pzTotal" class="field" style="width:5rem;margin-top:0" inputmode="numeric" placeholder="名額" aria-label="名額" />
+              <select id="pzTier" class="field" style="width:auto;margin-top:0" aria-label="特效等級"></select>
+              <button type="button" class="btn-red" id="pzAdd">加入</button>
+            </div>
+            <p class="err hidden" id="pzErr" role="alert"></p>
+          </div>
         </section>
 
         <!-- 抽獎頁狀態 -->
@@ -239,27 +261,6 @@
             <button type="button" class="btn-line" data-music="volup" aria-label="音量大">🔊 大聲</button>
           </div>
           <p class="hint">音樂從投影電腦（抽獎頁）播出；歌曲清單在抽獎頁右下角 🎵。</p>
-        </section>
-
-        <!-- 獎項清單：事先排好每個獎項，抽完自動扣名額 -->
-        <section class="card" aria-labelledby="prizeListTitle">
-          <h2 class="font-display" id="prizeListTitle">獎項清單 <small>依順序抽，抽完自動扣名額</small></h2>
-          <p class="hint" style="margin:0">按「選用」會把這個獎項帶進上面的表單並同步到抽獎頁；取消資格的名額會空出來，可以補抽。</p>
-          <div id="prizeList" style="margin-top:0.5rem"></div>
-          <div class="sub">
-            <p class="sub-title">新增獎項</p>
-            <div class="row">
-              <input id="pzName" class="field grow" maxlength="30" placeholder="獎項名稱（例如：機車大獎）" aria-label="新獎項名稱" style="margin-top:0" />
-              <input id="pzTotal" class="field" style="width:5.5rem;margin-top:0" inputmode="numeric" placeholder="名額" aria-label="名額" />
-              <select id="pzTier" class="field" style="width:auto;margin-top:0" aria-label="特效等級">
-                <option value="normal">喜氣</option>
-                <option value="bonus">驚喜</option>
-                <option value="grand">震撼</option>
-              </select>
-              <button type="button" class="btn-red" id="pzAdd">加入</button>
-            </div>
-            <p class="err hidden" id="pzErr" role="alert"></p>
-          </div>
         </section>
 
         <!-- 名單管理 -->
@@ -494,6 +495,7 @@
             $("prizeInput").value = s.prize;
             $("countInput").value = String(s.count);
             $("tierSelect").value = s.tier;
+            showTierDesc();
             $("uniqueSelect").value = s.unique;
             formPrizeId = s.prizeId;
           }
@@ -646,6 +648,21 @@
       function readCount() { return Math.floor(Number($("countInput").value)); }
       function setCount(n) { $("countInput").value = String(Math.max(1, Math.min(999, n || 1))); }
       $("countInput").addEventListener("input", function () { this.value = this.value.replace(/\D/g, "").slice(0, 3); });
+      // 特效等級選單：五級，由 shared.js 的 TIER_LIST 產生（抽獎頁、設定頁同一份）
+      function fillTierSelect(sel, withDesc) {
+        sel.innerHTML = "";
+        Store.TIER_LIST.forEach(function (t) {
+          var op = el("option", "", t[1]); op.value = t[0];
+          sel.appendChild(op);
+        });
+      }
+      fillTierSelect($("tierSelect"));
+      fillTierSelect($("pzTier"));
+      function showTierDesc() { var t = Store.TIERS[$("tierSelect").value]; $("tierDesc").textContent = t ? t.desc : ""; }
+      $("tierSelect").addEventListener("change", showTierDesc);
+      showTierDesc();
+      // 試播：抽獎頁播一次這個等級的特效，不抽出、不記錄（挑特效用）
+      $("previewBtn").addEventListener("click", function () { sendCommand({ type: "preview", tier: $("tierSelect").value }); });
       // 手動改了獎項名稱：就不再算是獎項清單裡的那一項（不扣它的名額）
       $("prizeInput").addEventListener("input", function () {
         var p = findPrize(formPrizeId);
@@ -723,13 +740,14 @@
         formPrizeId = p.id;
         $("prizeInput").value = p.name;
         $("tierSelect").value = p.tier;
+        showTierDesc();
         setCount(Math.max(1, Math.min(remainOf(p), 10)));
         $("confirmBtn").click();
       }
       function renderPrizes() {
         var box = $("prizeList");
         box.innerHTML = "";
-        if (!prizes.length) { box.appendChild(el("p", "hint", "還沒有獎項清單。不建也可以，直接用上面的表單抽。")); return; }
+        if (!prizes.length) { box.appendChild(el("p", "hint", "還沒有獎項清單。不建也可以，直接用上面的欄位抽。")); return; }
         var curId = settings ? settings.prizeId : "";
         prizes.forEach(function (p, i) {
           var row = el("div", "pz-row" + (p.id === curId ? " current" : ""));
@@ -742,7 +760,7 @@
           var tt = el("input", "field pz-t"); tt.value = String(p.total); tt.inputMode = "numeric"; tt.setAttribute("aria-label", "名額");
           tt.addEventListener("change", function () { var n = Math.floor(Number(tt.value)); if (n >= 1 && n <= 999) savePrize(p.id, { total: n }); else tt.value = String(p.total); });
           var tr = el("select", "field"); tr.style.cssText = "width:auto;margin-top:0"; tr.setAttribute("aria-label", "特效等級");
-          [["normal", "喜氣"], ["bonus", "驚喜"], ["grand", "震撼"]].forEach(function (o) { var op = el("option", "", o[1]); op.value = o[0]; tr.appendChild(op); });
+          fillTierSelect(tr);
           tr.value = p.tier;
           tr.addEventListener("change", function () { savePrize(p.id, { tier: tr.value }); });
           var used = Store.usedOf(p.id, draws);

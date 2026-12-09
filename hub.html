@@ -1,0 +1,157 @@
+<!doctype html>
+<!--
+  抽獎羊・總導覽頁：輸入房號（場次代號）→ 產生這一場的 4 個連結（抽獎、設定、兌獎核對、民眾查詢）
+  用途：很多人同時測試時，每個人用自己的房號，資料各自分開，不會互相打架。
+  這頁只負責組網址，不讀寫資料庫，所以不用登入；各頁面的權限照原本的 🔧 權限設定。
+  房號規則與 shared.js getRoom() 相同：只留英數、底線、連字號，最多 40 字。
+-->
+<html lang="zh-Hant">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#b91c1c" />
+    <link rel="icon" href="data:," />
+    <title>抽獎羊・總導覽</title>
+    <link
+      href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&family=Noto+Serif+TC:wght@700;900&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      :root { --surface: #fffdf6; --ink: #4a2410; --dim: #8a6a4a; --border: #e3c98f; --accent: #b91c1c; --gold: #d4a017; }
+      * { box-sizing: border-box; }
+      body { margin: 0; min-height: 100vh; font-family: "Noto Sans TC", system-ui, sans-serif; color: var(--ink); background: #fdf3e1; }
+      .wrap { max-width: 620px; margin: 0 auto; padding: 32px 16px 48px; }
+      h1 { font-family: "Noto Serif TC", serif; color: var(--accent); font-size: 32px; margin: 0 0 4px; }
+      .sub { color: var(--dim); margin: 0 0 20px; }
+      .card { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 18px; box-shadow: 0 4px 14px rgba(74, 36, 16, 0.08); }
+      label { font-weight: 700; display: block; margin-bottom: 6px; }
+      .row { display: flex; gap: 8px; flex-wrap: wrap; }
+      input { flex: 1 1 12rem; font-size: 18px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; background: #fff; color: var(--ink); }
+      button { font: inherit; font-weight: 700; border-radius: 10px; padding: 10px 14px; cursor: pointer; border: 1px solid var(--border); background: #fff8e6; color: var(--ink); }
+      button.go { background: var(--accent); border-color: var(--accent); color: #fff; }
+      .hint { color: var(--dim); font-size: 13px; margin: 8px 0 0; }
+      .err { color: var(--accent); font-size: 14px; margin: 8px 0 0; }
+      .links { margin-top: 16px; display: grid; gap: 10px; }
+      .lk { display: flex; align-items: center; gap: 10px; background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 12px 14px; }
+      .lk .ic { font-size: 26px; width: 36px; text-align: center; }
+      .lk .tx { flex: 1; min-width: 0; }
+      .lk .nm { font-weight: 900; font-size: 17px; }
+      .lk .who { color: var(--dim); font-size: 13px; }
+      .lk .url { color: var(--dim); font-size: 12px; word-break: break-all; }
+      .lk a.open { text-decoration: none; background: var(--accent); color: #fff; font-weight: 700; border-radius: 10px; padding: 8px 12px; white-space: nowrap; }
+      .lk button { padding: 8px 10px; white-space: nowrap; }
+      .room-now { margin-top: 18px; font-weight: 700; }
+      .room-now b { color: var(--accent); font-size: 20px; }
+      .recent { margin-top: 10px; display: flex; flex-wrap: wrap; gap: 6px; }
+      .recent button { padding: 4px 10px; font-size: 14px; font-weight: 500; }
+      .hidden { display: none !important; }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <h1>抽獎羊・總導覽</h1>
+      <p class="sub">輸入房號，下面會產生這一場的 4 個連結。每個人用不同房號，資料就各自分開、不會互相打架。</p>
+
+      <form class="card" id="form">
+        <label for="roomInput">房號（場次代號）</label>
+        <div class="row">
+          <input id="roomInput" maxlength="40" placeholder="例如：dennis 或 test01" autocomplete="off" autocapitalize="off" spellcheck="false" />
+          <button type="submit" class="go">產生連結</button>
+          <button type="button" id="randBtn" title="隨機產生一個不容易撞名的房號">隨機房號</button>
+        </div>
+        <p class="hint">只能用英文、數字、底線 _、連字號 -（中文和空白會被拿掉）。同一個房號＝同一場活動，請不要跟別人用同一個。</p>
+        <p class="err hidden" id="err"></p>
+        <div class="recent hidden" id="recentBox"></div>
+      </form>
+
+      <div class="hidden" id="out">
+        <p class="room-now">目前房號：<b id="roomNow"></b></p>
+        <div class="links" id="links"></div>
+        <p class="hint">設定頁、抽獎頁、兌獎頁要用有權限的 Google 帳號登入（權限在設定頁右上角 🔧 管理）；民眾查詢頁不用登入。</p>
+      </div>
+    </div>
+
+    <script>
+      (function () {
+        "use strict";
+        // 4 個頁面：[檔名, 圖示, 名稱, 給誰用]
+        var PAGES = [
+          ["index.html", "🎰", "抽獎頁", "接投影機的電腦"],
+          ["control.html", "⚙️", "設定頁", "工作人員：匯入名單、選獎項、遙控抽獎"],
+          ["claim.html", "✅", "兌獎核對", "兌獎櫃台：核對身分、打勾已兌獎"],
+          ["check.html", "🔍", "民眾查詢", "給民眾掃 QR Code 查自己有沒有中"]
+        ];
+        var RECENT_KEY = "lottery-sheep-hub-recent";
+        function $(id) { return document.getElementById(id); }
+        // 和 shared.js getRoom() 相同的清理規則
+        function clean(raw) { return String(raw || "").replace(/[^\w-]/g, "").slice(0, 40); }
+        // 用目前網址的資料夾當基底，本機測試與 GitHub Pages 都能用
+        var base = location.href.replace(/[?#].*$/, "").replace(/[^/]*$/, "");
+
+        function loadRecent() { try { return JSON.parse(localStorage.getItem(RECENT_KEY)) || []; } catch (e) { return []; } }
+        function saveRecent(room) {
+          var list = loadRecent().filter(function (r) { return r !== room; });
+          list.unshift(room);
+          try { localStorage.setItem(RECENT_KEY, JSON.stringify(list.slice(0, 6))); } catch (e) {}
+        }
+        function renderRecent() {
+          var box = $("recentBox"), list = loadRecent();
+          box.innerHTML = "";
+          box.classList.toggle("hidden", !list.length);
+          if (!list.length) return;
+          var t = document.createElement("span"); t.className = "hint"; t.style.margin = "0"; t.textContent = "最近用過：";
+          box.appendChild(t);
+          list.forEach(function (r) {
+            var b = document.createElement("button"); b.type = "button"; b.textContent = r;
+            b.addEventListener("click", function () { $("roomInput").value = r; show(r); });
+            box.appendChild(b);
+          });
+        }
+
+        function show(raw) {
+          var room = clean(raw);
+          var err = $("err");
+          if (!room) { err.textContent = "請輸入房號（英文或數字）。"; err.classList.remove("hidden"); $("out").classList.add("hidden"); return; }
+          err.classList.toggle("hidden", room === String(raw).trim());
+          if (room !== String(raw).trim()) err.textContent = "已自動拿掉不能用的字元，房號是：" + room;
+          $("roomInput").value = room;
+          $("roomNow").textContent = room;
+          var box = $("links");
+          box.innerHTML = "";
+          PAGES.forEach(function (p) {
+            var url = base + p[0] + "?room=" + encodeURIComponent(room);
+            var row = document.createElement("div"); row.className = "lk";
+            row.innerHTML = '<span class="ic"></span><div class="tx"><div class="nm"></div><div class="who"></div><div class="url"></div></div>';
+            row.querySelector(".ic").textContent = p[1];
+            row.querySelector(".nm").textContent = p[2];
+            row.querySelector(".who").textContent = p[3];
+            row.querySelector(".url").textContent = url;
+            var copy = document.createElement("button"); copy.type = "button"; copy.textContent = "複製";
+            copy.addEventListener("click", function () {
+              var done = function () { copy.textContent = "已複製"; setTimeout(function () { copy.textContent = "複製"; }, 1500); };
+              if (navigator.clipboard) navigator.clipboard.writeText(url).then(done, function () { window.prompt("複製這個網址：", url); });
+              else window.prompt("複製這個網址：", url);
+            });
+            var a = document.createElement("a"); a.className = "open"; a.href = url; a.target = "_blank"; a.rel = "noopener"; a.textContent = "開啟";
+            row.appendChild(copy); row.appendChild(a);
+            box.appendChild(row);
+          });
+          $("out").classList.remove("hidden");
+          saveRecent(room);
+          renderRecent();
+          // 網址帶上房號，重新整理或分享這頁時會直接顯示
+          history.replaceState(null, "", "?room=" + encodeURIComponent(room));
+        }
+
+        $("form").addEventListener("submit", function (e) { e.preventDefault(); show($("roomInput").value); });
+        $("randBtn").addEventListener("click", function () {
+          var r = "t" + Math.random().toString(36).slice(2, 7);
+          $("roomInput").value = r; show(r);
+        });
+        renderRecent();
+        var q = new URLSearchParams(location.search).get("room");
+        if (q) { $("roomInput").value = q; show(q); }
+      })();
+    </script>
+  </body>
+</html>

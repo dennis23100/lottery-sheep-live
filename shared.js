@@ -288,12 +288,20 @@
 
   // ---------- 共用的小工具 ----------
   var DEFAULT_SETTINGS = { prize: "幸運獎", count: 1, version: 0, updatedAt: 0, tier: "normal", prizeId: "", unique: "ticket" };
-  // 特效等級（使用者建議）：一般獎＝喜氣、加碼獎＝驚喜、大獎＝震撼
-  var TIERS = {
-    normal: { label: "一般獎｜喜氣模式", short: "喜氣" },
-    bonus: { label: "加碼獎｜驚喜模式", short: "驚喜" },
-    grand: { label: "大獎｜震撼模式", short: "震撼" }
-  };
+  // 特效等級：五級，越高鋪陳越長、光越亮、爆發越大（設計參考遊戲抽卡的「稀有度分級」）
+  // [代號, 名稱, 說明]；設定頁的下拉選單也用這份清單產生
+  var TIER_LIST = [
+    ["normal", "普通獎", "約 3 秒・金光掃過＋點點星光"],
+    ["small", "小獎", "約 4.5 秒・金色星雨＋兩側彩帶"],
+    ["medium", "中獎", "約 6 秒・神秘禮盒開啟＋放射光芒"],
+    ["big", "大獎", "約 7.5 秒・全場暗場聚光＋逐碼重擊＋金色煙火"],
+    ["super", "超級大獎", "約 11 秒・全場倒數＋探照燈＋逐碼揭曉＋煙火金幣雨"]
+  ];
+  var TIERS = {};
+  TIER_LIST.forEach(function (t) { TIERS[t[0]] = { label: t[1], desc: t[2] }; });
+  // 舊版三級的代號：bonus（驚喜）→ 中獎、grand（震撼）→ 超級大獎
+  var TIER_ALIAS = { bonus: "medium", grand: "super" };
+  function normTier(t) { t = TIER_ALIAS[t] || t; return TIERS[t] ? t : "normal"; }
 
   function normalizeSettings(s) {
     s = s || {};
@@ -303,7 +311,7 @@
       count: count >= 1 && count <= 999 ? count : 1,
       version: Number(s.version) || 0,
       updatedAt: Number(s.updatedAt) || 0,
-      tier: TIERS[s.tier] ? s.tier : "normal",
+      tier: normTier(s.tier),
       prizeId: typeof s.prizeId === "string" ? s.prizeId : "",
       // 重複中獎規則：ticket＝每張券各自可中（以序號判斷，原版做法）；person＝同一個姓名只能中一次
       unique: s.unique === "person" ? "person" : "ticket"
@@ -314,7 +322,7 @@
     obj = obj || {};
     return Object.keys(obj).map(function (id) {
       var p = obj[id] || {};
-      return { id: id, name: String(p.name || ""), total: Math.max(0, Math.floor(Number(p.total) || 0)), tier: TIERS[p.tier] ? p.tier : "normal", order: Number(p.order) || 0 };
+      return { id: id, name: String(p.name || ""), total: Math.max(0, Math.floor(Number(p.total) || 0)), tier: normTier(p.tier), order: Number(p.order) || 0 };
     }).sort(function (a, b) { return a.order - b.order; });
   }
   // 還能被抽的名單（抽獎頁抽人、設定頁顯示剩餘人數共用，兩邊才會一致）
@@ -346,7 +354,7 @@
       // claimed：兌獎核對頁打勾後寫入 {at, by}，沒有就是還沒兌獎
       return { id: id, name: d.name || "", number: d.number || "", prize: d.prize || "", batch: d.batch || 0, time: d.time || 0, seq: d.seq || 0, claimed: d.claimed || null,
         // prizeId/tier：抽出時對應的獎項清單項目與特效；status：kept＝未到場保留、cancelled＝取消資格
-        prizeId: d.prizeId || "", tier: d.tier || "normal", status: d.status || "",
+        prizeId: d.prizeId || "", tier: normTier(d.tier), status: d.status || "",
         redrawn: !!d.redrawn }; // 取消資格後已經補抽過（設定頁不再顯示補抽按鈕）
     }).sort(function (a, b) { return b.batch - a.batch || a.seq - b.seq; });
   }
@@ -384,6 +392,8 @@
     usedOf: usedOf,
     eligiblePool: eligiblePool,
     TIERS: TIERS,
+    TIER_LIST: TIER_LIST,
+    normTier: normTier,
     drawsToList: drawsToList,
     isValidLotteryNumber: isValidLotteryNumber
   };

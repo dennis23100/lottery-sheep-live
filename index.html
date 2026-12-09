@@ -334,6 +334,27 @@
         100% { transform: scale(1); filter: none; box-shadow: none; }
       }
 
+      /* 五級特效的共用小零件（越高級：光越亮、越暗場、越有重量感） */
+      .shine-sweep { position: absolute; inset: 0; z-index: 3; pointer-events: none; border-radius: inherit; overflow: hidden; }
+      .shine-sweep::before { content: ""; position: absolute; top: -20%; bottom: -20%; width: 32%; left: -40%;
+        background: linear-gradient(100deg, transparent, rgba(255, 246, 200, 0.95), transparent); filter: blur(2px); animation: sweep 0.9s ease-out forwards; }
+      @keyframes sweep { to { left: 120%; } }
+      .flash { position: fixed; inset: 0; z-index: 24; pointer-events: none; background: radial-gradient(circle at 50% 45%, rgba(255, 250, 225, 0.95), rgba(255, 215, 120, 0.55) 45%, transparent 80%); animation: flash 0.75s ease-out forwards; }
+      @keyframes flash { from { opacity: 1; } to { opacity: 0; } }
+      .stage-hit { animation: stage-hit 0.28s ease-out; }
+      @keyframes stage-hit { 25% { transform: translate(3px, -2px); } 50% { transform: translate(-3px, 2px); } 75% { transform: translate(2px, 1px); } }
+      /* 號碼框外光：等級越高越亮越大 */
+      .drums-wrap.t-small.drum-glowing { box-shadow: 0 0 26px 4px rgba(245, 197, 66, 0.55); }
+      .drums-wrap.t-medium.drum-glowing { box-shadow: 0 0 34px 8px rgba(244, 114, 182, 0.45), 0 0 18px 2px rgba(245, 197, 66, 0.6); }
+      .drums-wrap.t-big.drum-glowing { box-shadow: 0 0 44px 12px rgba(255, 190, 60, 0.7); }
+      .drums-wrap.t-super.drum-glowing { animation: super-glow 1.2s linear infinite; }
+      @keyframes super-glow {
+        0% { box-shadow: 0 0 50px 14px rgba(255, 210, 80, 0.85); }
+        33% { box-shadow: 0 0 50px 14px rgba(255, 120, 120, 0.75); }
+        66% { box-shadow: 0 0 50px 14px rgba(255, 245, 190, 0.9); }
+        100% { box-shadow: 0 0 50px 14px rgba(255, 210, 80, 0.85); }
+      }
+
       /* 背景音樂播放清單（🎵） */
       .music-panel {
         position: fixed; right: 14px; bottom: 58px; z-index: 31; width: min(380px, 92vw); max-height: 70vh; display: flex; flex-direction: column;
@@ -632,13 +653,15 @@
       }
 
       function renderStage() {
-        var rollTitle = { normal: "好運滾動中…", bonus: "神秘禮物準備中…", grand: "震撼大獎・逐碼揭曉！" };
+        var rollTitle = { normal: "好運滾動中…", small: "幸運降臨中…", medium: "神秘禮物準備中…", big: "大獎來了・逐碼揭曉！", super: "超級大獎・逐碼揭曉！" };
         $("stageTitle").textContent =
           phase === "rolling" ? rollTitle[drawTier] :
           phase === "countdown" ? "全場倒數！" :
           phase === "waving" ? "揮動魔法棒…" :
           phase === "revealed" ? "恭喜中獎！" : "幸運抽獎";
-        $("drumsWrap").classList.toggle("grand", drawTier === "grand" && phase !== "idle");
+        var heavy = (drawTier === "big" || drawTier === "super") && phase !== "idle"; // 大獎以上：暗場＋逐碼重擊
+        $("drumsWrap").classList.toggle("grand", heavy);
+        ["normal", "small", "medium", "big", "super"].forEach(function (t) { $("drumsWrap").classList.toggle("t-" + t, drawTier === t); });
 
         var sd = shownDigits();
         $("drumsWrap").setAttribute("aria-label", "抽獎號碼 " + sd.join(""));
@@ -653,8 +676,8 @@
         });
 
         $("spotlight").classList.toggle("on", phase === "rolling" || phase === "revealed" || phase === "countdown");
-        $("spotlight").classList.toggle("grand", drawTier === "grand" && phase !== "idle");
-        $("beams").classList.toggle("on", drawTier === "grand" && (phase === "countdown" || phase === "rolling" || phase === "revealed"));
+        $("spotlight").classList.toggle("grand", heavy);
+        $("beams").classList.toggle("on", drawTier === "super" && (phase === "countdown" || phase === "rolling" || phase === "revealed"));
 
         var stars = $("revealStars");
         if (phase === "revealed" && !stars.childNodes.length) {
@@ -984,10 +1007,10 @@
           start();
         }
         // 大型煙火：在畫面上方隨機位置連續炸開（震撼模式）
-        function fireworks(times) {
+        function fireworks(times, goldOnly) {
           if (reducedMotion) return;
           resize();
-          var pal = ["#ffd166", "#ff6b6b", "#f5c542", "#fff3c4", "#ff9f1c", "#f472b6"];
+          var pal = goldOnly ? ["#ffd166", "#f5c542", "#fff3c4", "#ffe08a"] : ["#ffd166", "#ff6b6b", "#f5c542", "#fff3c4", "#ff9f1c", "#f472b6"];
           for (var k = 0; k < times; k++) {
             (function (k) {
               setTimeout(function () {
@@ -1125,24 +1148,29 @@
         return a.slice(0, n);
       }
 
-      // 三種特效的時間表（使用者建議 2）。總長＝wave＋countdown＋first＋位數×step＋260ms
-      //   喜氣 normal ≈ 4 秒、驚喜 bonus ≈ 6.2 秒、震撼 grand ≈ 11 秒
+      // 五級特效的時間表。總長＝wave＋countdown＋first＋位數×step＋260ms
+      //   普通 ≈ 3.2 秒、小獎 ≈ 4.5 秒、中獎 ≈ 6.2 秒、大獎 ≈ 7.7 秒、超級大獎 ≈ 11 秒
       //   原版固定 wave 950／first 1500／step 380（約 4.6 秒），配合 6.8 秒抽獎音效
       var TIMING = {
-        normal: { wave: 600, countdown: 0, first: 1300, step: 380 },
-        bonus: { wave: 900, countdown: 0, first: 2000, step: 600 },
-        grand: { wave: 700, countdown: 3000, first: 1600, step: 1100 }
+        normal: { wave: 400, countdown: 0, first: 1000, step: 300 },
+        small: { wave: 600, countdown: 0, first: 1500, step: 420 },
+        medium: { wave: 900, countdown: 0, first: 2000, step: 600 },
+        big: { wave: 700, countdown: 0, first: 2200, step: 900 },
+        super: { wave: 700, countdown: 3000, first: 1600, step: 1100 }
       };
+      var PREVIEW_NAMES = ["好運羊", "幸運星", "福氣滿滿", "大吉大利"]; // 試播時滾動用的假名字
 
       // opts（補抽時由設定頁送來）：{count, prize, prizeId, tier}；沒給就用目前設定
+      // opts.preview＝試播：播一次特效給工作人員挑，不抽名單、不寫紀錄、不扣名額
       function startDraw(opts) {
         if (isBusy() || !allLoaded()) return false;
         closeBoard();
-        if (participants.length === 0) {
+        var preview = !!(opts && opts.preview);
+        if (!preview && participants.length === 0) {
           setNotice("名單是空的，請到設定頁匯入名單。");
           return false;
         }
-        var pool = remainingPool();
+        var pool = preview ? PREVIEW_NAMES.map(function (nm) { return { name: nm, number: "" }; }) : remainingPool();
         if (pool.length === 0) {
           setNotice("名單裡的人都已經中獎了。");
           return false;
@@ -1150,10 +1178,11 @@
         var job = {
           prize: opts ? opts.prize : settings.prize,
           prizeId: opts ? (opts.prizeId || "") : settings.prizeId,
-          tier: opts ? (opts.tier || "normal") : settings.tier,
+          tier: Store.normTier(opts ? opts.tier : settings.tier),
           count: opts ? Math.max(1, Math.floor(Number(opts.count)) || 1) : settings.count,
-          redraw: !!opts
+          redraw: !!opts && !preview
         };
+        if (preview) { job.prize = "特效試播"; job.prizeId = ""; job.count = 1; }
         // 獎項清單有名額：最多只抽剩下的名額，抽完就停（取消資格的名額會空出來給補抽）
         var pz = findPrize(job.prizeId);
         var limit = pz ? remainOf(pz) : Infinity;
@@ -1163,13 +1192,16 @@
         }
         var want = Math.min(job.count, limit);
         var n = Math.min(want, pool.length);
-        setNotice(n < want ? "只剩 " + pool.length + " 位可以抽，這次全部抽出。" : job.redraw ? "補抽 " + n + " 位" : "");
+        setNotice(preview ? "特效試播：" + Store.TIERS[job.tier].label + "（不會記錄）" : n < want ? "只剩 " + pool.length + " 位可以抽，這次全部抽出。" : job.redraw ? "補抽 " + n + " 位" : "");
         clearTimers();
-        drawTier = TIERS_OK[job.tier] ? job.tier : "normal";
+        drawTier = job.tier;
         var T = TIMING[drawTier];
-        if (drawTier !== "grand") playDrawSound(); // 震撼模式等倒數完才放音效
+        if (!T.countdown) playDrawSound(); // 超級大獎等倒數完才放音效
         music.duck(true);
-        winners = pickRandom(pool, n);
+        winners = preview
+          ? [{ name: "（試播）", number: String(30001 + Math.floor(Math.random() * 69999)) }]
+          : pickRandom(pool, n);
+        winners.preview = preview;
         winners.prize = job.prize; // 鎖住這輪的獎項
         winners.prizeId = job.prizeId;
         winners.tier = drawTier;
@@ -1183,7 +1215,7 @@
 
         function roll() {
           phase = "rolling";
-          if (drawTier === "bonus") $("giftbox").className = "giftbox shake"; // 禮盒蓋住號碼
+          if (drawTier === "medium") $("giftbox").className = "giftbox shake"; // 中獎：禮盒蓋住號碼
           renderStage();
           var tick = 0;
           rollInterval = setInterval(function () { // 轉動中只換名字，數字交給 CSS 數字帶
@@ -1200,7 +1232,12 @@
                 lockedCount = idx + 1;
                 digits = digits.map(function (d, j) { return j <= idx ? (first.number[j] || d) : d; });
                 renderStage();
-                if (drawTier === "grand") { beep(520 + idx * 90, 0.18); confetti.goldStars(18); } // 逐碼揭曉
+                if (drawTier === "big" || drawTier === "super") { // 逐碼重擊：音效＋畫面震一下＋金星
+                  beep(520 + idx * 90, 0.18);
+                  confetti.goldStars(drawTier === "super" ? 18 : 10);
+                  var st = document.querySelector(".center");
+                  if (st) { st.classList.remove("stage-hit"); void st.offsetWidth; st.classList.add("stage-hit"); }
+                }
               }, T.first + idx * T.step));
             })(i);
           }
@@ -1230,7 +1267,6 @@
         }, T.wave));
         return true;
       }
-      var TIERS_OK = { normal: 1, bonus: 1, grand: 1 };
 
       function reveal(list, numLen) {
         if (rollInterval !== null) { clearInterval(rollInterval); rollInterval = null; }
@@ -1245,10 +1281,27 @@
           upd[R + "/draws/" + Store.newId()] = { name: w.name, number: w.number, prize: list.prize, prizeId: list.prizeId || "", tier: list.tier, batch: batch, time: batch, seq: k };
           upd[P + "/" + w.number] = { prize: list.prize, time: batch };
         });
-        durableCommit(upd);
+        if (!list.preview) durableCommit(upd); // 試播不寫紀錄
         renderStage();
-        // 依等級放特效
-        if (list.tier === "bonus") {
+        // 依等級放特效：同一套金紅色系，越高級層次越多（不靠花俏顏色堆疊）
+        //   普通：金光掃過＋點點星光／小獎：＋兩側彩帶／中獎：禮盒開啟＋放射光芒
+        //   大獎：全場閃光＋金色煙火／超級大獎：閃光＋彩色煙火＋金幣雨
+        function sweep() {
+          var sw = el("span", "shine-sweep");
+          $("drumsWrap").appendChild(sw);
+          timers.push(setTimeout(function () { if (sw.parentNode) sw.parentNode.removeChild(sw); }, 1000));
+        }
+        function flash() {
+          var f = el("div", "flash");
+          document.body.appendChild(f);
+          setTimeout(function () { if (f.parentNode) f.parentNode.removeChild(f); }, 800);
+        }
+        var tier = list.tier;
+        if (tier === "normal") {
+          sweep(); confetti.goldStars(26);
+        } else if (tier === "small") {
+          sweep(); confetti.goldStars(40); confetti.burst(0.7);
+        } else if (tier === "medium") {
           var gb = $("giftbox");
           gb.className = "giftbox open";
           var rays = el("span", "gift-rays");
@@ -1256,15 +1309,18 @@
           timers.push(setTimeout(function () { gb.className = "giftbox hidden"; if (rays.parentNode) rays.parentNode.removeChild(rays); }, 1700));
           confetti.burst(1);
           confetti.goldStars(40);
-        } else if (list.tier === "grand") {
-          confetti.burst(1.3);
-          confetti.fireworks(8);
-          confetti.coinRain(4500);
+        } else if (tier === "big") {
+          flash(); sweep();
+          confetti.burst(1.2);
+          confetti.fireworks(4, true);
+          confetti.goldStars(40);
         } else {
-          confetti.goldStars(30);
-          confetti.burst(0.6);
+          flash();
+          confetti.burst(1.4);
+          confetti.fireworks(10);
+          confetti.coinRain(5000);
         }
-        if (list.length > 1) timers.push(setTimeout(function () { openBoard(list); }, list.tier === "grand" ? 2200 : 900));
+        if (list.length > 1) timers.push(setTimeout(function () { openBoard(list); }, (tier === "big" || tier === "super") ? 2200 : 900));
         timers.push(setTimeout(function () { music.duck(false); }, 3000));
         reportStage();
         applyPendingSettings();
@@ -1430,6 +1486,12 @@
             if (isBusy()) { lastCmd = { id: cmd.id, result: "busy" }; reportStage(); return; }
             var ok = startDraw(cmd.redraw || null);
             lastCmd = { id: cmd.id, result: ok ? "ok" : "skip" };
+            reportStage();
+          } else if (cmd.type === "preview") {
+            // 設定頁「▶ 試播」：播一次特效，不抽、不記錄
+            if (isBusy()) { lastCmd = { id: cmd.id, result: "busy" }; reportStage(); return; }
+            var okp = startDraw({ preview: true, tier: cmd.tier });
+            lastCmd = { id: cmd.id, result: okp ? "ok" : "skip" };
             reportStage();
           } else if (cmd.type === "sound") {
             setSound(cmd.on !== false);
