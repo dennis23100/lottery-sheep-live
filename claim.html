@@ -1,0 +1,276 @@
+<!doctype html>
+<!--
+  抽獎羊・連動版：兌獎核對頁（兌獎處工作人員用，手機或平板）
+  對應原 GitHub 專案的 admin.html「領獎核銷櫃台」：依獎項列出中獎名單，每筆可切換已領取。
+  原版是唯讀 mock（isClaimed 不會寫回）；這版真的寫入：
+    rooms/{room}/draws/{id}/claimed = {at, by}   工作人員看的紀錄（誰在何時確認）
+    public/{room}/{序號}/claimedAt   = at         民眾查詢頁顯示「已兌獎」
+  需要工作人員登入（Firebase 模式）。
+-->
+<html lang="zh-Hant">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light" />
+    <link rel="icon" href="data:," />
+    <title>抽獎羊・兌獎核對</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&family=Noto+Serif+TC:wght@700;900&display=swap"
+      rel="stylesheet"
+    />
+    <script src="firebase-config.js"></script>
+    <script src="shared.js"></script>
+    <style>
+      :root { --bg: #fff8ea; --surface: #fffdf6; --ink: #4a2410; --dim: #8a6a4a; --border: #e3c98f; --accent: #b91c1c; --accent-dark: #991b1b; --gold: #d4a017; --gold-bright: #f5c542; --ok: #15803d; --ok-bg: #e8f5e9; }
+      * { box-sizing: border-box; }
+      body { margin: 0; font-family: "Noto Sans TC", system-ui, sans-serif; color: var(--ink); background: var(--bg); }
+      .font-display { font-family: "Noto Serif TC", "Songti TC", Georgia, serif; }
+      button, input { font-family: inherit; }
+      button { cursor: pointer; }
+      .hidden { display: none !important; }
+      /* 上方固定區：標題、統計、搜尋，名單捲動時一直看得到 */
+      .top { position: sticky; top: 0; z-index: 5; background: linear-gradient(to bottom, #b91c1c, #8f1418); color: #fff; padding: 0.75rem 1rem 0.85rem; box-shadow: 0 4px 12px rgba(74, 36, 16, 0.25); }
+      .top-inner { max-width: 46rem; margin: 0 auto; }
+      .title-row { display: flex; align-items: baseline; justify-content: space-between; gap: 0.5rem; flex-wrap: wrap; }
+      h1 { margin: 0; font-size: 1.35rem; font-weight: 900; letter-spacing: 0.08em; }
+      .meta { font-size: 0.8rem; opacity: 0.85; }
+      .meta button { margin-left: 0.4rem; border: 1px solid rgba(255, 255, 255, 0.6); background: transparent; color: #fff; border-radius: 999px; padding: 0.1rem 0.6rem; font-size: 0.75rem; }
+      .stats { display: flex; gap: 0.5rem; margin-top: 0.6rem; }
+      .stat { flex: 1; background: rgba(255, 255, 255, 0.14); border-radius: 0.6rem; padding: 0.35rem 0.5rem; text-align: center; }
+      .stat b { display: block; font-size: 1.3rem; line-height: 1.2; }
+      .stat span { font-size: 0.75rem; opacity: 0.9; }
+      .search { margin-top: 0.65rem; display: flex; gap: 0.5rem; }
+      .search input {
+        flex: 1; min-width: 0; height: 3rem; border: 2px solid var(--gold-bright); border-radius: 0.7rem; padding: 0 0.9rem;
+        font-size: 1.25rem; font-weight: 700; letter-spacing: 0.08em; color: var(--ink); background: #fffdf6;
+      }
+      .search button { flex-shrink: 0; min-width: 3rem; height: 3rem; border: none; border-radius: 0.7rem; background: rgba(255, 255, 255, 0.2); color: #fff; font-size: 1rem; font-weight: 700; }
+      .filters { display: flex; gap: 0.4rem; margin-top: 0.6rem; }
+      .filters button { flex: 1; min-height: 2.3rem; border: 1px solid rgba(255, 255, 255, 0.55); background: transparent; color: #fff; border-radius: 999px; font-size: 0.9rem; font-weight: 700; }
+      .filters button[aria-pressed="true"] { background: #fff3c4; color: var(--accent-dark); border-color: #fff3c4; }
+
+      main { max-width: 46rem; margin: 0 auto; padding: 0.75rem 1rem 3rem; }
+      .group { margin-top: 0.9rem; }
+      .group-head { display: flex; justify-content: space-between; align-items: baseline; gap: 0.5rem; padding: 0 0.25rem 0.35rem; border-bottom: 2px solid var(--gold); }
+      .group-head h2 { margin: 0; font-size: 1.1rem; font-weight: 900; color: var(--accent); }
+      .group-head small { color: var(--dim); font-weight: 700; white-space: nowrap; }
+      .rows { list-style: none; margin: 0.4rem 0 0; padding: 0; display: flex; flex-direction: column; gap: 0.45rem; }
+      .row { display: flex; align-items: center; gap: 0.75rem; background: var(--surface); border: 1px solid var(--border); border-radius: 0.8rem; padding: 0.6rem 0.75rem; }
+      .row .num { font-family: "Noto Serif TC", serif; font-size: 1.35rem; font-weight: 900; letter-spacing: 0.12em; color: #7c2d12; flex-shrink: 0; }
+      .row .who { flex: 1; min-width: 0; }
+      .row .name { display: block; font-size: 1.1rem; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .row .when { display: block; font-size: 0.78rem; color: var(--dim); }
+      .row .act { flex-shrink: 0; display: flex; gap: 0.35rem; align-items: center; }
+      .claim-btn { min-height: 2.75rem; border: none; border-radius: 0.6rem; background: var(--accent); color: #fff; font-weight: 900; font-size: 1rem; padding: 0 1rem; }
+      .undo-btn { min-height: 2.75rem; border: 1px solid var(--border); border-radius: 0.6rem; background: #fff; color: var(--dim); font-weight: 700; padding: 0 0.75rem; }
+      .row.claimed { background: var(--ok-bg); border-color: #a5d6a7; }
+      .row.claimed .num, .row.claimed .name { color: var(--ok); }
+      .row.claimed .name { text-decoration: line-through; text-decoration-thickness: 2px; }
+      .row.hit { border: 3px solid var(--gold); box-shadow: 0 0 0 4px rgba(245, 197, 66, 0.35); }
+      .ok-tag { color: var(--ok); font-weight: 900; white-space: nowrap; }
+      .empty { text-align: center; color: var(--dim); padding: 2.5rem 0; }
+      .err { color: var(--accent); font-weight: 700; margin: 0.75rem 0 0; }
+      .login { max-width: 24rem; margin: 2rem auto 0; background: var(--surface); border: 2px solid var(--gold); border-radius: 1rem; padding: 1.1rem; }
+      .login h2 { margin: 0 0 0.5rem; color: var(--accent); }
+      .field { width: 100%; margin-top: 0.5rem; height: 2.9rem; border: 1px solid var(--border); border-radius: 0.6rem; padding: 0 0.8rem; font-size: 1.05rem; }
+      .big-btn { width: 100%; margin-top: 0.9rem; min-height: 3rem; border: none; border-radius: 999px; background: var(--accent); color: #fff; font-size: 1.15rem; font-weight: 900; }
+      @media (max-width: 420px) {
+        .row { flex-wrap: wrap; }
+        .row .act { width: 100%; justify-content: flex-end; }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="top" id="top">
+      <div class="top-inner">
+        <div class="title-row">
+          <h1 class="font-display">兌獎核對</h1>
+          <span class="meta">場次 <b id="roomName"></b><span id="userBox" class="hidden"> · <span id="userEmail"></span><button type="button" id="logoutBtn">登出</button></span></span>
+        </div>
+        <div class="stats">
+          <div class="stat"><b id="sTotal">0</b><span>中獎</span></div>
+          <div class="stat"><b id="sDone">0</b><span>已兌獎</span></div>
+          <div class="stat"><b id="sLeft">0</b><span>未兌獎</span></div>
+        </div>
+        <div class="search">
+          <input id="q" inputmode="search" autocomplete="off" placeholder="輸入序號或姓名" aria-label="搜尋序號或姓名" />
+          <button type="button" id="clearQ" aria-label="清除搜尋">清除</button>
+        </div>
+        <div class="filters" role="group" aria-label="篩選">
+          <button type="button" data-f="all" aria-pressed="true">全部</button>
+          <button type="button" data-f="todo" aria-pressed="false">未兌獎</button>
+          <button type="button" data-f="done" aria-pressed="false">已兌獎</button>
+        </div>
+      </div>
+    </div>
+
+    <form class="login hidden" id="loginCard">
+      <h2 class="font-display">工作人員登入</h2>
+      <input type="email" class="field" id="loginEmail" placeholder="Email" autocomplete="username" aria-label="Email" required />
+      <input type="password" class="field" id="loginPw" placeholder="密碼" autocomplete="current-password" aria-label="密碼" required />
+      <button type="submit" class="big-btn" id="loginBtn">登入</button>
+      <p class="err hidden" id="loginErr" role="alert"></p>
+    </form>
+
+    <main id="main" class="hidden">
+      <p class="err hidden" id="fatal" role="alert"></p>
+      <div id="list"></div>
+      <p class="empty hidden" id="empty"></p>
+    </main>
+
+    <script>
+      "use strict";
+      var Store = window.LotteryStore;
+      var R = Store.R, P = Store.P;
+      function $(id) { return document.getElementById(id); }
+      function el(tag, cls, text) {
+        var n = document.createElement(tag);
+        if (cls) n.className = cls;
+        if (text !== undefined) n.textContent = text;
+        return n;
+      }
+      function show(id, on) { $(id).classList.toggle("hidden", !on); }
+      function hm(t) { return new Date(t).toLocaleTimeString("zh-TW", { hour: "2-digit", minute: "2-digit", hour12: false }); }
+
+      $("roomName").textContent = Store.room;
+      var draws = [];
+      var filter = "all";
+      var me = "";
+      var confirmUndo = null; // 正在確認「取消兌獎」的那一筆 id
+
+      // ---------- 登入 ----------
+      var started = false;
+      Store.onAuth(function (user) {
+        show("loginCard", !user);
+        show("main", !!user);
+        show("userBox", !!user && Store.mode === "firebase");
+        if (!user) return;
+        me = user.email || "";
+        $("userEmail").textContent = me;
+        if (started) return;
+        started = true;
+        Store.watch(R + "/draws", function (raw) {
+          draws = Store.drawsToList(raw);
+          render();
+        }, function (e) {
+          $("fatal").textContent = e.message + (user.uid !== "local" ? "（此帳號 UID：" + user.uid + "）" : "");
+          show("fatal", true);
+        });
+      });
+      $("loginCard").addEventListener("submit", function (ev) {
+        ev.preventDefault();
+        $("loginBtn").disabled = true;
+        show("loginErr", false);
+        Store.signIn($("loginEmail").value.trim(), $("loginPw").value).catch(function (e) {
+          $("loginErr").textContent = e.message;
+          show("loginErr", true);
+        }).then(function () { $("loginBtn").disabled = false; });
+      });
+      $("logoutBtn").addEventListener("click", function () { Store.signOut().then(function () { location.reload(); }); });
+
+      // ---------- 兌獎 / 取消兌獎 ----------
+      function setClaim(d, on) {
+        var upd = {};
+        var now = Date.now();
+        upd[R + "/draws/" + d.id + "/claimed"] = on ? { at: now, by: me || "staff" } : null;
+        upd[P + "/" + d.number + "/claimedAt"] = on ? now : null;
+        Store.commit(upd).catch(function (e) {
+          $("fatal").textContent = "沒有存到：" + e.message;
+          show("fatal", true);
+        });
+      }
+
+      // ---------- 畫面 ----------
+      function render() {
+        var done = draws.filter(function (d) { return d.claimed; }).length;
+        $("sTotal").textContent = String(draws.length);
+        $("sDone").textContent = String(done);
+        $("sLeft").textContent = String(draws.length - done);
+
+        var q = $("q").value.trim().toLowerCase();
+        var list = draws.filter(function (d) {
+          if (filter === "todo" && d.claimed) return false;
+          if (filter === "done" && !d.claimed) return false;
+          if (!q) return true;
+          return d.number.indexOf(q) >= 0 || d.name.toLowerCase().indexOf(q) >= 0;
+        });
+        // 序號打完整 5 碼且剛好對到一筆：特別標出來，方便現場確認
+        var exact = /^\d{5}$/.test(q) ? list.filter(function (d) { return d.number === q; }) : [];
+
+        // 依獎項分組，最近抽的獎項在前（draws 本身就是新的在前）
+        var order = [], groups = {};
+        list.forEach(function (d) {
+          var p = d.prize || "（未命名）";
+          if (!groups[p]) { groups[p] = []; order.push(p); }
+          groups[p].push(d);
+        });
+
+        var box = $("list");
+        box.innerHTML = "";
+        order.forEach(function (p) {
+          var all = draws.filter(function (d) { return (d.prize || "（未命名）") === p; });
+          var g = el("section", "group");
+          var head = el("div", "group-head");
+          head.appendChild(el("h2", "font-display", p));
+          head.appendChild(el("small", "", all.filter(function (d) { return d.claimed; }).length + " / " + all.length + " 已兌獎"));
+          g.appendChild(head);
+          var ul = el("ul", "rows");
+          groups[p].forEach(function (d) { ul.appendChild(row(d, exact.length === 1 && exact[0] === d)); });
+          g.appendChild(ul);
+          box.appendChild(g);
+        });
+
+        var emptyMsg = !draws.length ? "還沒有中獎紀錄。抽獎頁抽出後，這裡會即時出現。" :
+          !list.length ? (q ? "找不到「" + $("q").value.trim() + "」：這個序號沒有中獎，或打錯了。" : "沒有符合的資料。") : "";
+        $("empty").textContent = emptyMsg;
+        show("empty", !!emptyMsg);
+      }
+
+      function row(d, isHit) {
+        var li = el("li", "row" + (d.claimed ? " claimed" : "") + (isHit ? " hit" : ""));
+        li.appendChild(el("span", "num", d.number));
+        var who = el("span", "who");
+        who.appendChild(el("span", "name", d.name));
+        who.appendChild(el("span", "when", d.claimed ? "兌獎 " + hm(d.claimed.at) + (d.claimed.by ? "・" + d.claimed.by : "") : "抽出 " + hm(d.time)));
+        li.appendChild(who);
+        var act = el("span", "act");
+        if (!d.claimed) {
+          var b = el("button", "claim-btn", "確認兌獎");
+          b.type = "button";
+          b.setAttribute("aria-label", "確認 " + d.number + " " + d.name + " 已兌獎");
+          b.addEventListener("click", function () { setClaim(d, true); });
+          act.appendChild(b);
+        } else if (confirmUndo === d.id) {
+          var y = el("button", "claim-btn", "確定取消");
+          y.type = "button";
+          y.addEventListener("click", function () { confirmUndo = null; setClaim(d, false); });
+          var n = el("button", "undo-btn", "不要");
+          n.type = "button";
+          n.addEventListener("click", function () { confirmUndo = null; render(); });
+          act.appendChild(y); act.appendChild(n);
+        } else {
+          act.appendChild(el("span", "ok-tag", "✓ 已兌獎"));
+          var u = el("button", "undo-btn", "取消");
+          u.type = "button";
+          u.setAttribute("aria-label", "取消 " + d.number + " 的兌獎紀錄");
+          u.addEventListener("click", function () { confirmUndo = d.id; render(); });
+          act.appendChild(u);
+        }
+        li.appendChild(act);
+        return li;
+      }
+
+      $("q").addEventListener("input", render);
+      $("clearQ").addEventListener("click", function () { $("q").value = ""; render(); $("q").focus(); });
+      document.querySelectorAll(".filters button").forEach(function (b) {
+        b.addEventListener("click", function () {
+          filter = b.getAttribute("data-f");
+          document.querySelectorAll(".filters button").forEach(function (x) { x.setAttribute("aria-pressed", x === b ? "true" : "false"); });
+          render();
+        });
+      });
+    </script>
+  </body>
+</html>

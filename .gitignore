@@ -1,0 +1,5 @@
+# Firebase CLI 產生的本機暫存
+.firebase/
+firebase-debug.log
+database-debug.log
+node_modules/

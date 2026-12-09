@@ -1,0 +1,61 @@
+/*
+ * theme.css — 抽獎頁與查詢頁共用的節慶背景（搭配 theme-bg.js 產生的 SVG 裝飾）。
+ * 取代原本的 assets/bg.jpg：圖片比例固定，視窗比例不同時會留白或被裁；
+ * 這裡全部用 CSS/SVG 畫，邊框、波浪、燈籠都跟著視窗伸縮，任何比例都鋪滿、不留空。
+ */
+.festive-bg {
+  position: fixed; inset: 0; overflow: hidden; z-index: 0; pointer-events: none;
+  background:
+    radial-gradient(ellipse 70% 60% at 45% 42%, rgba(255, 253, 245, 1) 0%, rgba(255, 246, 222, 0.9) 45%, rgba(249, 222, 176, 0) 100%),
+    linear-gradient(to bottom, #fbe6bf, #f8dcab);
+}
+
+/* 緩慢旋轉的金色光芒 */
+.fb-rays {
+  position: absolute; left: 45%; top: 46%; width: 240vmax; height: 240vmax;
+  transform: translate(-50%, -50%);
+  background: repeating-conic-gradient(from 0deg, rgba(240, 180, 60, 0.13) 0deg 4deg, transparent 4deg 11deg);
+  -webkit-mask-image: radial-gradient(circle, #000 0%, rgba(0, 0, 0, 0.6) 14%, transparent 34%);
+  mask-image: radial-gradient(circle, #000 0%, rgba(0, 0, 0, 0.6) 14%, transparent 34%);
+  animation: fb-spin 160s linear infinite;
+}
+@keyframes fb-spin { to { transform: translate(-50%, -50%) rotate(360deg); } }
+
+/* 金色雙線邊框 + 四角回紋 */
+.fb-frame {
+  position: absolute; inset: clamp(8px, 1.3vmin, 16px);
+  border: 2px solid #d4a017; border-radius: 3px;
+  box-shadow: inset 0 0 0 5px rgba(255, 248, 234, 0.55), inset 0 0 0 6.5px rgba(212, 160, 23, 0.6);
+}
+.fb-corner { position: absolute; width: clamp(40px, 7vmin, 92px); height: clamp(40px, 7vmin, 92px); }
+.fb-corner.tl { left: clamp(4px, 0.8vmin, 10px); top: clamp(4px, 0.8vmin, 10px); }
+.fb-corner.tr { right: clamp(4px, 0.8vmin, 10px); top: clamp(4px, 0.8vmin, 10px); transform: scaleX(-1); }
+.fb-corner.bl { left: clamp(4px, 0.8vmin, 10px); bottom: clamp(4px, 0.8vmin, 10px); transform: scaleY(-1); }
+.fb-corner.br { right: clamp(4px, 0.8vmin, 10px); bottom: clamp(4px, 0.8vmin, 10px); transform: scale(-1, -1); }
+
+/* 底部紅金波浪（橫向拉伸，任何寬度都剛好） */
+.fb-waves { position: absolute; left: 0; right: 0; bottom: 0; width: 100%; height: clamp(70px, 17vh, 200px); }
+
+/* 梅花枝 */
+.fb-branch { position: absolute; }
+.fb-branch.tr { right: 0; top: 0; width: clamp(160px, 26vmin, 360px); }
+.fb-branch.bl { left: 0; bottom: clamp(40px, 9vh, 110px); width: clamp(120px, 20vmin, 280px); }
+
+/* 燈籠：從上方垂下，輕輕搖晃 */
+.fb-lantern { position: absolute; top: 0; transform-origin: 50% 0; animation: fb-sway 4.2s ease-in-out infinite; }
+.fb-lantern svg { display: block; width: 100%; height: 100%; overflow: visible; filter: drop-shadow(0 0 14px rgba(255, 110, 40, 0.45)); }
+.fb-lantern.a { right: clamp(34px, 6vmin, 90px); width: clamp(54px, 8.5vmin, 120px); height: clamp(150px, 27vmin, 370px); animation-duration: 4.4s; }
+.fb-lantern.b { right: clamp(92px, 15.5vmin, 230px); width: clamp(40px, 6vmin, 84px); height: clamp(96px, 16vmin, 230px); animation-duration: 3.6s; animation-delay: -1.2s; }
+@keyframes fb-sway { 0%, 100% { transform: rotate(-3.5deg); } 50% { transform: rotate(3.5deg); } }
+
+/* 閃爍的煙火光點 */
+.fb-burst { position: absolute; width: clamp(40px, 7vmin, 96px); height: clamp(40px, 7vmin, 96px); animation: fb-twinkle 3.2s ease-in-out infinite; }
+@keyframes fb-twinkle { 0%, 100% { opacity: 0.15; transform: scale(0.7) rotate(0deg); } 50% { opacity: 0.95; transform: scale(1) rotate(20deg); } }
+
+/* 漂浮的金色光暈 */
+.fb-bokeh { position: absolute; border-radius: 50%; background: radial-gradient(circle, rgba(255, 214, 110, 0.75), rgba(255, 214, 110, 0)); animation: fb-float linear infinite; }
+@keyframes fb-float { 0% { transform: translateY(0); opacity: 0; } 15% { opacity: 1; } 85% { opacity: 1; } 100% { transform: translateY(-40vh); opacity: 0; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .fb-rays, .fb-lantern, .fb-burst, .fb-bokeh { animation: none; }
+}

@@ -1,0 +1,750 @@
+<!doctype html>
+<!--
+  抽獎羊・連動版：設定頁（工作人員用，手機也能用）
+  - 獎項設定：抽獎名稱、抽取人數，按確認同步到抽獎頁（對應原 GitHub 專案 lottery.html 的「抽獎設定」面板）
+  - 遙控：從這頁按「開始抽獎」，抽獎頁就開始抽
+  - 名單管理：新增、編輯、刪除、Excel / 貼上匯入（從原分享版 抽獎羊.html 的名單面板搬過來）
+  - 各獎項得主 + 匯出 Excel
+  - 民眾查詢 QR Code（對應原 GitHub 專案的 check.html，但改成用序號查）
+  - 整體重置
+-->
+<html lang="zh-Hant">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light" />
+    <link rel="icon" href="data:," />
+    <title>抽獎羊・設定頁</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&family=Noto+Serif+TC:wght@700;900&display=swap"
+      rel="stylesheet"
+    />
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    <script src="firebase-config.js"></script>
+    <script src="shared.js"></script>
+    <style>
+      :root {
+        --bg: #fff8ea; --surface: #fffdf6; --ink: #4a2410; --dim: #8a6a4a; --border: #e3c98f;
+        --accent: #b91c1c; --accent-dark: #991b1b; --gold: #d4a017; --gold-bright: #f5c542; --ok: #15803d;
+      }
+      * { box-sizing: border-box; }
+      body { margin: 0; font-family: "Noto Sans TC", system-ui, sans-serif; color: var(--ink); background: var(--bg); }
+      .font-display { font-family: "Noto Serif TC", "Songti TC", Georgia, serif; }
+      button, input, textarea { font-family: inherit; }
+      button, input:not([type="checkbox"]) { min-height: 2.5rem; }
+      button { cursor: pointer; }
+      button:disabled { cursor: not-allowed; opacity: 0.55; }
+      .hidden { display: none !important; }
+      .wrap { max-width: 44rem; margin: 0 auto; padding: 1rem 1rem 4rem; }
+      header { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem 1rem; flex-wrap: wrap; }
+      h1 { margin: 0; font-size: 1.6rem; font-weight: 900; color: var(--accent); }
+      .meta { font-size: 0.85rem; color: var(--dim); display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap; }
+      .meta b { color: var(--ink); }
+      .badge { border-radius: 999px; padding: 0.1rem 0.6rem; font-weight: 700; font-size: 0.8rem; }
+      .badge.cloud { background: #dcfce7; color: var(--ok); }
+      .badge.local { background: #fef3c7; color: #a16207; }
+      .card { margin-top: 1rem; border: 1px solid var(--border); border-radius: 0.9rem; background: var(--surface); padding: 1rem 1.1rem; box-shadow: 0 2px 6px rgba(122, 72, 20, 0.08); }
+      .card h2 { margin: 0 0 0.75rem; font-size: 1.15rem; font-weight: 900; display: flex; align-items: baseline; gap: 0.5rem; flex-wrap: wrap; }
+      .card h2 small { font-family: "Noto Sans TC", sans-serif; font-size: 0.85rem; color: var(--dim); font-weight: 500; }
+      label.lbl { display: block; font-weight: 700; font-size: 0.95rem; margin-top: 0.9rem; }
+      label.lbl:first-of-type { margin-top: 0; }
+      .field { width: 100%; margin-top: 0.35rem; border: 1px solid var(--border); border-radius: 0.5rem; background: #fff; padding: 0.5rem 0.75rem; font-size: 1.05rem; color: var(--ink); }
+      .row { display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap; }
+      .row .grow { flex: 1; min-width: 8rem; }
+      .count-row .field { width: 6rem; margin-top: 0; text-align: center; font-weight: 700; }
+      .step { width: 2.5rem; border: 1px solid var(--border); border-radius: 0.5rem; background: #fff; font-size: 1.25rem; font-weight: 700; color: var(--ink); }
+      .quick button { border: 1px solid var(--border); border-radius: 999px; background: #fff8ea; padding: 0.2rem 0.75rem; min-height: 2rem; font-size: 0.875rem; color: var(--ink); }
+      .err { margin: 0.5rem 0 0; color: var(--accent); font-weight: 500; font-size: 0.9rem; }
+      .msg { margin: 0.5rem 0 0; font-size: 0.9rem; font-weight: 500; }
+      .big-btn {
+        width: 100%; border: none; border-radius: 999px; padding: 0.7rem 1rem;
+        font-size: 1.2rem; font-weight: 900; letter-spacing: 0.12em; color: #fff;
+        background: linear-gradient(to bottom, #dc2626, var(--accent-dark)); outline: 2px solid var(--gold);
+      }
+      .big-btn.gold { background: linear-gradient(to bottom, var(--gold-bright), var(--gold)); color: #4a2410; outline-color: #b45309; }
+      .btn-red { border: none; border-radius: 0.5rem; background: var(--accent); color: #fff; font-weight: 700; padding: 0.4rem 1rem; }
+      .btn-gold { border: none; border-radius: 0.5rem; background: var(--gold); color: var(--ink); font-weight: 700; padding: 0.4rem 1rem; }
+      .btn-line { border: 1px solid var(--border); border-radius: 0.5rem; background: #fff; padding: 0.3rem 0.75rem; font-size: 0.875rem; font-weight: 500; color: var(--ink); }
+      .btn-line.red { color: var(--accent); }
+      .status { margin: 0.6rem 0 0; font-size: 0.9rem; font-weight: 700; display: flex; align-items: center; gap: 0.5rem; }
+      .dot { width: 0.7rem; height: 0.7rem; border-radius: 999px; background: #a8a29e; flex-shrink: 0; }
+      .status.ok { color: var(--ok); } .status.ok .dot { background: var(--ok); }
+      .status.wait { color: #a16207; } .status.wait .dot { background: var(--gold); }
+      .status.bad { color: var(--accent); } .status.bad .dot { background: var(--accent); }
+      .two { display: grid; grid-template-columns: 1fr; gap: 0.75rem; margin-top: 1rem; }
+      @media (min-width: 560px) { .two { grid-template-columns: 1fr 1fr; } }
+      .stats { display: flex; gap: 0.6rem; flex-wrap: wrap; }
+      .stat { flex: 1; min-width: 7.5rem; border-radius: 0.75rem; background: #fff3c4; border: 1px solid var(--border); padding: 0.5rem 0.75rem; }
+      .stat .k { font-size: 0.78rem; color: var(--dim); font-weight: 700; }
+      .stat .v { font-size: 1.3rem; font-weight: 900; color: #7c2d12; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .sub { margin-top: 1rem; padding-top: 0.9rem; border-top: 1px dashed var(--border); }
+      .sub-title { margin: 0 0 0.25rem; font-weight: 700; }
+      .hint { font-size: 0.85rem; color: var(--dim); line-height: 1.6; margin: 0.25rem 0 0; }
+      textarea.field { resize: vertical; }
+      .roster-list { list-style: none; margin: 0.75rem 0 0; padding: 0; }
+      .roster-list li { padding: 0.5rem 0; border-bottom: 1px solid #f0dfba; }
+      .roster-list li:last-child { border-bottom: none; }
+      .roster-name { flex: 1; min-width: 5rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
+      .roster-num { font-weight: 700; letter-spacing: 0.15em; color: #7c2d12; }
+      .won-badge { margin-left: 0.4rem; border-radius: 999px; background: var(--gold-bright); padding: 0.1rem 0.45rem; font-size: 0.72rem; font-weight: 700; color: #7c2d12; white-space: nowrap; }
+      .field-num { width: 7rem !important; flex: none; letter-spacing: 0.1em; }
+      .groups { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.75rem; }
+      .group-title { font-weight: 900; color: var(--accent); }
+      .group-title small { color: var(--dim); font-weight: 500; margin-left: 0.5rem; font-family: "Noto Sans TC", sans-serif; }
+      .names { margin-top: 0.3rem; display: flex; flex-wrap: wrap; gap: 0.35rem; }
+      .chip { border-radius: 999px; background: #fff3c4; border: 1px solid var(--border); padding: 0.1rem 0.6rem; font-size: 0.875rem; font-weight: 700; }
+      .chip em { font-style: normal; color: var(--dim); margin-left: 0.3rem; }
+      .empty { color: var(--dim); font-size: 0.9rem; margin: 0; }
+      .qr-box { display: flex; gap: 1rem; align-items: center; flex-wrap: wrap; }
+      #qr { background: #fff; padding: 0.6rem; border-radius: 0.5rem; border: 1px solid var(--border); line-height: 0; }
+      .url { font-size: 0.85rem; word-break: break-all; background: #fff; border: 1px solid var(--border); border-radius: 0.5rem; padding: 0.4rem 0.6rem; }
+      /* 可折疊的卡片：標題列整條都能點，右邊顯示「展開／收合」 */
+      details.fold > summary { list-style: none; cursor: pointer; display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; }
+      details.fold > summary::-webkit-details-marker { display: none; }
+      details.fold > summary h2 { margin: 0; }
+      details.fold > summary::after {
+        content: "展開 ▾"; flex-shrink: 0; font-size: 0.85rem; font-weight: 700; color: #7c2d12;
+        border: 1px solid var(--border); border-radius: 999px; padding: 0.2rem 0.7rem; background: #fff8ea;
+      }
+      details.fold[open] > summary::after { content: "收合 ▴"; }
+      details.fold[open] > summary { margin-bottom: 0.75rem; }
+      .danger { border-color: #fca5a5; background: #fff5f5; }
+      .danger h2 { color: var(--accent); }
+      .login { max-width: 24rem; margin: 2rem auto 0; }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <header>
+        <h1 class="font-display">抽獎設定頁</h1>
+        <div class="meta">
+          <span>場次（room）：<b id="roomName"></b></span>
+          <span class="badge" id="modeBadge"></span>
+          <span id="userBox" class="hidden"><span id="userEmail"></span> <button type="button" class="btn-line" id="logoutBtn">登出</button></span>
+        </div>
+      </header>
+
+      <!-- 登入（Firebase 模式） -->
+      <section class="card login hidden" id="loginCard" aria-labelledby="loginTitle">
+        <h2 class="font-display" id="loginTitle">工作人員登入</h2>
+        <form id="loginForm">
+          <input type="email" class="field" id="loginEmail" placeholder="Email" autocomplete="username" aria-label="Email" required />
+          <input type="password" class="field" id="loginPw" placeholder="密碼" autocomplete="current-password" aria-label="密碼" required />
+          <button type="submit" class="big-btn" id="loginBtn" style="margin-top:0.9rem">登入</button>
+          <p class="err hidden" id="loginErr" role="alert"></p>
+        </form>
+        <p class="hint">帳號在 Firebase 主控台建立（見「Firebase設定說明.md」）。登入一次之後這支手機會記住。</p>
+      </section>
+
+      <p class="err hidden" id="fatal" role="alert" style="margin-top:1rem"></p>
+
+      <main id="main" class="hidden">
+        <!-- 獎項設定 + 遙控 -->
+        <section class="card" aria-labelledby="formTitle">
+          <h2 class="font-display" id="formTitle">這一輪要抽什麼？</h2>
+          <label class="lbl" for="prizeInput">抽獎名稱</label>
+          <input id="prizeInput" class="field" maxlength="30" placeholder="例如：三獎・咖啡券" autocomplete="off" />
+
+          <label class="lbl" for="countInput">抽取人數</label>
+          <div class="row count-row" style="margin-top:0.35rem">
+            <button type="button" class="step" id="minusBtn" aria-label="減少一位">−</button>
+            <input id="countInput" class="field" inputmode="numeric" value="1" />
+            <button type="button" class="step" id="plusBtn" aria-label="增加一位">＋</button>
+            <span class="row quick" aria-label="常用人數">
+              <button type="button" data-n="1">1</button>
+              <button type="button" data-n="3">3</button>
+              <button type="button" data-n="5">5</button>
+              <button type="button" data-n="10">10</button>
+            </span>
+          </div>
+          <p class="err hidden" id="formErr" role="alert"></p>
+
+          <div class="two">
+            <button type="button" class="big-btn gold font-display" id="confirmBtn">確認並同步</button>
+            <button type="button" class="big-btn font-display" id="remoteDrawBtn">遙控：開始抽獎</button>
+          </div>
+          <p class="status" id="status" role="status"><span class="dot"></span><span id="statusText">尚未送出設定</span></p>
+          <p class="hint">遙控抽獎會用「抽獎頁目前顯示的獎項」來抽，換獎項請先按「確認並同步」。抽獎頁要先被點過一下畫面，遙控抽獎時才會有音效（瀏覽器的規定）。</p>
+        </section>
+
+        <!-- 抽獎頁狀態 -->
+        <section class="card" aria-labelledby="nowTitle">
+          <h2 class="font-display" id="nowTitle">抽獎頁目前狀態 <small id="stagePhase"></small></h2>
+          <div class="stats">
+            <div class="stat"><div class="k">目前獎項</div><div class="v" id="nowPrize">—</div></div>
+            <div class="stat"><div class="k">每次抽出</div><div class="v" id="nowCount">—</div></div>
+            <div class="stat"><div class="k">剩餘 / 總人數</div><div class="v" id="nowRemain">—</div></div>
+          </div>
+        </section>
+
+        <!-- 名單管理 -->
+        <!-- 可折疊：名單很長時收起來，設定頁比較好操作 -->
+        <details class="card fold" id="rosterCard">
+          <summary><h2 class="font-display" id="rosterTitle">參加名單 <small>共 <span id="rosterCount">0</span> 張券</small></h2></summary>
+          <p class="hint" style="margin:0">一張券一筆：序號要是五位數字（30001～99999），不能重複；同一個人有多張券就輸入多筆。</p>
+
+          <div class="sub">
+            <p class="sub-title">新增一筆</p>
+            <div class="row">
+              <input id="newName" class="field grow" placeholder="姓名" aria-label="新參加者姓名" style="margin-top:0" />
+              <input id="newNumber" class="field field-num" placeholder="五位數序號" aria-label="新參加者序號" inputmode="numeric" style="margin-top:0" />
+              <button type="button" id="addBtn" class="btn-red">新增</button>
+            </div>
+            <p class="err hidden" id="addError" role="alert"></p>
+          </div>
+
+          <div class="sub">
+            <p class="sub-title">批次匯入</p>
+            <p class="hint" style="margin:0">上傳 Excel：一列一張券，一欄放姓名、一欄放五位數序號（順序不拘）。選好檔案就自動匯入，重複的序號會略過。</p>
+            <input type="file" id="fileInput" accept=".xlsx,.xls,.csv" class="hidden" aria-label="選擇 Excel 名單檔案" />
+            <button type="button" id="fileBtn" class="btn-red" style="margin-top:0.5rem">上傳 Excel 檔案匯入</button>
+            <p class="msg hidden" id="fileMsg" role="status"></p>
+            <p class="hint" style="margin-top:0.75rem">或直接貼上，一行一筆，例如「王小明 31245」或「31245，王小明」。</p>
+            <textarea id="importText" class="field" rows="3" aria-label="批次匯入名單" placeholder="王小明 31245&#10;王小明 31246&#10;李小華 58720"></textarea>
+            <button type="button" id="importBtn" class="btn-gold" style="margin-top:0.5rem">匯入貼上的名單</button>
+            <p class="msg hidden" id="importMsg" role="status"></p>
+          </div>
+
+          <div class="sub">
+            <div class="row">
+              <input id="searchInput" class="field grow" placeholder="搜尋姓名或序號" aria-label="搜尋名單" style="margin-top:0" />
+              <button type="button" id="clearRosterBtn" class="btn-line red">清空名單</button>
+              <span id="clearRosterConfirm" class="row hidden">
+                <button type="button" id="clearRosterYes" class="btn-red">確認清空</button>
+                <button type="button" id="clearRosterNo" class="btn-line">取消</button>
+              </span>
+            </div>
+            <ul class="roster-list" id="rosterList"></ul>
+            <p class="empty" id="rosterEmpty">名單是空的，用上面的方式加入參加者。</p>
+            <p class="hint hidden" id="rosterMore"></p>
+          </div>
+        </details>
+
+        <!-- 各獎項得主 -->
+        <section class="card" aria-labelledby="winTitle">
+          <h2 class="font-display" id="winTitle">各獎項得主 <small id="winCount"></small></h2>
+          <ul class="groups" id="groups"></ul>
+          <p class="empty" id="groupsEmpty">還沒有人中獎。</p>
+          <button type="button" class="btn-gold" id="exportBtn" style="margin-top:0.9rem">匯出中獎名單 Excel</button>
+        </section>
+
+        <!-- 民眾查詢 -->
+        <section class="card" aria-labelledby="qrTitle">
+          <h2 class="font-display" id="qrTitle">民眾查詢 QR Code</h2>
+          <div class="qr-box">
+            <div id="qr" aria-label="民眾查詢網址的 QR Code"></div>
+            <div style="flex:1;min-width:12rem">
+              <p class="hint" style="margin:0">民眾掃描後輸入券上的序號，就能查是否中獎（可一次輸入多個序號）。查詢頁不會顯示姓名，也看不到別人的序號。</p>
+              <p class="url" id="checkUrl"></p>
+              <div class="row">
+                <button type="button" class="btn-line" id="copyUrlBtn">複製連結</button>
+                <a class="btn-line" id="openCheck" target="_blank" rel="noopener" style="text-decoration:none;display:inline-flex;align-items:center">開啟查詢頁 ↗</a>
+                <a class="btn-line" id="openStage" target="_blank" rel="noopener" style="text-decoration:none;display:inline-flex;align-items:center">開啟抽獎頁 ↗</a>
+                <a class="btn-line" id="openClaim" target="_blank" rel="noopener" style="text-decoration:none;display:inline-flex;align-items:center">兌獎核對頁 ↗</a>
+              </div>
+              <p class="hint hidden" id="localQrHint">（目前是本機測試模式：查詢頁只有這台電腦的同一個瀏覽器查得到。換成 Firebase 並放上網站後，民眾手機才查得到。）</p>
+            </div>
+          </div>
+        </section>
+
+        <!-- 整體重置 -->
+        <section class="card danger" aria-labelledby="resetTitle">
+          <h2 class="font-display" id="resetTitle">整體重置</h2>
+          <p class="hint" style="margin:0">清除這個場次的所有中獎紀錄（含兌獎打勾）與民眾查詢資料，獎項設定回到預設，抽獎頁會立即回到初始畫面。<strong>清除後無法復原</strong>，需要的話請先匯出 Excel。</p>
+          <label class="row" style="margin-top:0.6rem;font-weight:700;gap:0.4rem">
+            <input type="checkbox" id="resetRoster" /> 連參加名單也一起清空
+          </label>
+          <div class="row" style="margin-top:0.6rem">
+            <button type="button" class="btn-red" id="resetBtn">整體重置</button>
+            <span id="resetConfirm" class="row hidden">
+              <span style="font-weight:700;color:var(--accent)" id="resetConfirmText">確定要重置嗎？</span>
+              <button type="button" class="btn-red" id="resetYes">確認重置</button>
+              <button type="button" class="btn-line" id="resetNo">取消</button>
+            </span>
+          </div>
+          <p class="msg hidden" id="resetMsg" role="status"></p>
+        </section>
+      </main>
+    </div>
+
+    <script>
+      "use strict";
+      var Store = window.LotteryStore;
+      var R = Store.R, P = Store.P;
+      function $(id) { return document.getElementById(id); }
+      function el(tag, cls, text) {
+        var n = document.createElement(tag);
+        if (cls) n.className = cls;
+        if (text !== undefined) n.textContent = text;
+        return n;
+      }
+      function show(id, on) { $(id).classList.toggle("hidden", !on); }
+      function showMsg(id, text, isErr) {
+        $(id).textContent = text || "";
+        $(id).style.color = isErr ? "var(--accent)" : "";
+        show(id, !!text);
+      }
+      function fmtTime(t) {
+        return new Date(t).toLocaleTimeString("zh-TW", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+      }
+      // 所有寫入都經過這裡，失敗時統一顯示
+      function save(upd) {
+        return Store.commit(upd).catch(function (e) {
+          showMsg("fatal", "寫入失敗：" + e.message, true);
+          throw e;
+        });
+      }
+
+      // ---------- 基本資訊 ----------
+      $("roomName").textContent = Store.room;
+      $("modeBadge").textContent = Store.mode === "firebase" ? "雲端同步（Firebase）" : "本機測試模式";
+      $("modeBadge").className = "badge " + (Store.mode === "firebase" ? "cloud" : "local");
+      var baseUrl = window.location.href.replace(/[^/]*([?#].*)?$/, "");
+      var roomQs = "?room=" + encodeURIComponent(Store.room);
+      $("openStage").href = "index.html" + roomQs;
+      $("openClaim").href = "claim.html" + roomQs; // 兌獎處工作人員用（對應原專案 admin.html）
+      var checkUrl = baseUrl + "check.html" + roomQs;
+      $("checkUrl").textContent = checkUrl;
+      $("openCheck").href = "check.html" + roomQs;
+      show("localQrHint", Store.mode !== "firebase");
+
+      // ---------- 資料（由 Store 監聽） ----------
+      var roster = {};   // {序號: {name, at}}
+      var rosterList = [];
+      var draws = [];
+      var stage = null;
+      var settings = null;
+      var sentVersion = 0;
+      var formFilled = false;
+
+      // ---------- 登入 ----------
+      var started = false;
+      Store.onAuth(function (user) {
+        show("loginCard", !user);
+        show("main", !!user);
+        show("userBox", !!user && Store.mode === "firebase");
+        if (!user) return;
+        $("userEmail").textContent = user.email || "";
+        startWatching(user);
+      });
+      $("loginForm").addEventListener("submit", function (ev) {
+        ev.preventDefault();
+        $("loginBtn").disabled = true;
+        show("loginErr", false);
+        Store.signIn($("loginEmail").value.trim(), $("loginPw").value).catch(function (e) {
+          $("loginErr").textContent = e.message;
+          show("loginErr", true);
+        }).then(function () { $("loginBtn").disabled = false; });
+      });
+      $("logoutBtn").addEventListener("click", function () {
+        Store.signOut().then(function () { window.location.reload(); });
+      });
+
+      function startWatching(user) {
+        if (started) return;
+        started = true;
+        // 第一次讀取就沒權限：多半是這個帳號還沒加進 admins，把 UID 顯示出來方便設定
+        function onErr(e) {
+          showMsg("fatal", e.message + (user.uid !== "local" ? "（此帳號 UID：" + user.uid + "）" : ""), true);
+        }
+        Store.watch(R + "/settings", function (raw) {
+          settings = raw ? Store.normalizeSettings(raw) : null;
+          if (!formFilled) { // 只在第一次預填，避免正在輸入時被覆蓋
+            formFilled = true;
+            var s = settings || Store.DEFAULT_SETTINGS;
+            $("prizeInput").value = s.prize;
+            $("countInput").value = String(s.count);
+          }
+        }, onErr);
+        Store.watch(R + "/stage", function (raw) { stage = raw; renderStage(); }, onErr);
+        Store.watch(R + "/roster", function (raw) {
+          roster = raw || {};
+          rosterList = Store.rosterToList(roster);
+          // 第一次載入決定折疊狀態：記得上次的選擇；沒選過的話，名單空的就展開（方便匯入），有資料就收起
+          if (!rosterFoldInit) {
+            rosterFoldInit = true;
+            var saved = null;
+            try { saved = localStorage.getItem(FOLD_KEY); } catch (e) {}
+            $("rosterCard").open = saved ? saved === "open" : rosterList.length === 0;
+          }
+          renderRoster(); renderStage();
+        }, onErr);
+        Store.watch(R + "/draws", function (raw) {
+          draws = Store.drawsToList(raw);
+          renderWinners(); renderRoster(); renderStage();
+        }, onErr);
+      }
+
+      // ---------- 獎項設定 ----------
+      function readCount() { return Math.floor(Number($("countInput").value)); }
+      function setCount(n) { $("countInput").value = String(Math.max(1, Math.min(999, n || 1))); }
+      $("countInput").addEventListener("input", function () { this.value = this.value.replace(/\D/g, "").slice(0, 3); });
+      $("minusBtn").addEventListener("click", function () { setCount((readCount() || 1) - 1); });
+      $("plusBtn").addEventListener("click", function () { setCount((readCount() || 0) + 1); });
+      document.querySelectorAll(".quick button").forEach(function (b) {
+        b.addEventListener("click", function () { setCount(Number(b.getAttribute("data-n"))); });
+      });
+
+      var waitTimer = null;
+      function setStatus(kind, text) {
+        $("status").className = "status " + (kind || "");
+        $("statusText").textContent = text;
+      }
+      $("confirmBtn").addEventListener("click", function () {
+        var prize = $("prizeInput").value.trim();
+        var count = readCount();
+        if (!prize) { showMsg("formErr", "請填寫抽獎名稱", true); return; }
+        if (!(count >= 1 && count <= 999)) { showMsg("formErr", "抽取人數要是 1～999 的整數", true); return; }
+        showMsg("formErr", "");
+        // version 用時間戳記；抽獎頁回報的 stage.version 對得上，就代表收到這一版
+        var s = { prize: prize, count: count, version: Date.now(), updatedAt: Date.now() };
+        var upd = {};
+        upd[R + "/settings"] = s;
+        sentVersion = s.version;
+        setStatus("wait", "已送出，等待抽獎頁套用…");
+        save(upd).catch(function () { setStatus("bad", "送出失敗"); });
+        clearTimeout(waitTimer);
+        waitTimer = setTimeout(function () {
+          if (!stage || stage.version !== sentVersion) {
+            setStatus("bad", "抽獎頁還沒套用：可能沒開、room 不一樣，或正在抽獎（抽完會自動套用）。");
+          }
+        }, 4000);
+      });
+
+      // 遙控抽獎：寫一筆指令，抽獎頁收到就開始抽
+      $("remoteDrawBtn").addEventListener("click", function () {
+        var upd = {};
+        upd[R + "/command"] = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), type: "draw", at: Date.now() };
+        $("remoteDrawBtn").disabled = true; // 等抽獎頁回報狀態再解鎖
+        save(upd).catch(function () { $("remoteDrawBtn").disabled = false; });
+        setTimeout(renderStage, 5000); // 抽獎頁沒回應時，5 秒後恢復按鈕
+      });
+
+      function renderStage() {
+        var busy = stage && (stage.phase === "waving" || stage.phase === "rolling");
+        var phaseText = !stage ? "（抽獎頁尚未開啟過）" :
+          busy ? "・抽獎中…" : "・待命中（最後回報 " + fmtTime(stage.at) + "）";
+        $("stagePhase").textContent = phaseText;
+        $("nowPrize").textContent = stage ? stage.prize : "—";
+        $("nowCount").textContent = stage ? stage.count + " 位" : "—";
+        var won = {};
+        draws.forEach(function (d) { won[d.number] = true; });
+        var left = rosterList.filter(function (p) { return !won[p.number]; }).length;
+        $("nowRemain").textContent = left + " / " + rosterList.length;
+        $("remoteDrawBtn").disabled = !!busy || !stage;
+        $("remoteDrawBtn").textContent = busy ? "抽獎中…" : "遙控：開始抽獎";
+        if (sentVersion && stage && stage.version === sentVersion) {
+          clearTimeout(waitTimer);
+          setStatus("ok", "抽獎頁已套用：" + stage.prize + "，每次 " + stage.count + " 位");
+        }
+      }
+
+      // ---------- 名單管理 ----------
+      var FOLD_KEY = "lottery-sheep-roster-fold";
+      var rosterFoldInit = false;
+      $("rosterCard").addEventListener("toggle", function () {
+        if (!rosterFoldInit) return; // 程式設定初始狀態時不存
+        try { localStorage.setItem(FOLD_KEY, this.open ? "open" : "closed"); } catch (e) {}
+      });
+      var editingNum = null;
+      var confirmDelNum = null;
+      var LIST_LIMIT = 200; // 名單很長時只畫前 200 筆，用搜尋找人
+
+      function renderRoster() {
+        $("rosterCount").textContent = String(rosterList.length);
+        var won = {};
+        draws.forEach(function (d) { won[d.number] = d.prize || true; });
+        var q = $("searchInput").value.trim().toLowerCase();
+        var match = q ? rosterList.filter(function (p) { return p.name.toLowerCase().indexOf(q) >= 0 || p.number.indexOf(q) >= 0; }) : rosterList;
+        var list = $("rosterList");
+        list.innerHTML = "";
+        match.slice(0, LIST_LIMIT).forEach(function (p) { list.appendChild(rosterRow(p, won[p.number])); });
+        show("rosterEmpty", rosterList.length === 0);
+        var more = match.length - LIST_LIMIT;
+        $("rosterMore").textContent = more > 0 ? "還有 " + more + " 筆沒顯示，請用搜尋找。" : (q && !match.length ? "找不到符合的資料。" : "");
+        show("rosterMore", !!$("rosterMore").textContent);
+      }
+      $("searchInput").addEventListener("input", renderRoster);
+
+      function rosterRow(p, wonPrize) {
+        var li = el("li");
+        if (editingNum === p.number) {
+          var row = el("div", "row");
+          var nameIn = el("input", "field grow"); nameIn.value = p.name; nameIn.setAttribute("aria-label", "編輯姓名"); nameIn.style.marginTop = "0";
+          var numIn = el("input", "field field-num"); numIn.value = p.number; numIn.setAttribute("aria-label", "編輯序號"); numIn.style.marginTop = "0";
+          numIn.setAttribute("inputmode", "numeric");
+          numIn.addEventListener("input", function () { numIn.value = numIn.value.replace(/\D/g, "").slice(0, 5); });
+          var saveBtn = el("button", "btn-red", "儲存"); saveBtn.type = "button";
+          var cancel = el("button", "btn-line", "取消"); cancel.type = "button";
+          var err = el("p", "err hidden");
+          saveBtn.addEventListener("click", function () {
+            var name = nameIn.value.trim(), num = numIn.value;
+            function fail(m) { err.textContent = m; err.classList.remove("hidden"); }
+            if (!name) return fail("請先填寫姓名");
+            if (!Store.isValidLotteryNumber(num)) return fail("序號要是五位數字（30001～99999）");
+            if (num !== p.number && roster[num]) return fail("這個序號已經有人用了");
+            var upd = {};
+            if (num !== p.number) upd[R + "/roster/" + p.number] = null; // 換序號 = 刪舊的、加新的
+            upd[R + "/roster/" + num] = { name: name, at: p.at || Date.now() };
+            editingNum = null;
+            save(upd);
+          });
+          cancel.addEventListener("click", function () { editingNum = null; renderRoster(); });
+          row.appendChild(nameIn); row.appendChild(numIn); row.appendChild(saveBtn); row.appendChild(cancel);
+          li.appendChild(row); li.appendChild(err);
+          return li;
+        }
+        var r = el("div", "row");
+        var nm = el("span", "roster-name", p.name);
+        if (wonPrize) nm.appendChild(el("span", "won-badge", typeof wonPrize === "string" ? wonPrize : "已中獎"));
+        r.appendChild(nm);
+        r.appendChild(el("span", "font-display roster-num", p.number));
+        var editBtn = el("button", "btn-line", "編輯"); editBtn.type = "button";
+        editBtn.setAttribute("aria-label", "編輯 " + p.name + " " + p.number);
+        editBtn.addEventListener("click", function () { editingNum = p.number; confirmDelNum = null; renderRoster(); });
+        r.appendChild(editBtn);
+        if (confirmDelNum === p.number) {
+          var yes = el("button", "btn-red", "確認刪除"); yes.type = "button";
+          yes.addEventListener("click", function () {
+            var upd = {}; upd[R + "/roster/" + p.number] = null;
+            confirmDelNum = null;
+            save(upd);
+          });
+          r.appendChild(yes);
+        } else {
+          var del = el("button", "btn-line red", "刪除"); del.type = "button";
+          del.setAttribute("aria-label", "刪除 " + p.name + " " + p.number);
+          del.addEventListener("click", function () { confirmDelNum = p.number; renderRoster(); });
+          r.appendChild(del);
+        }
+        li.appendChild(r);
+        return li;
+      }
+
+      $("newNumber").addEventListener("input", function () { this.value = this.value.replace(/\D/g, "").slice(0, 5); });
+      $("addBtn").addEventListener("click", function () {
+        var name = $("newName").value.trim();
+        var number = $("newNumber").value;
+        if (!name) { showMsg("addError", "請先填寫姓名", true); return; }
+        if (!Store.isValidLotteryNumber(number)) { showMsg("addError", "序號要是五位數字（30001～99999）", true); return; }
+        if (roster[number]) { showMsg("addError", "這個序號已經有人用了，請換一個。", true); return; }
+        var upd = {}; upd[R + "/roster/" + number] = { name: name, at: Date.now() };
+        save(upd).then(function () {
+          $("newName").value = ""; $("newNumber").value = "";
+          showMsg("addError", "");
+        });
+      });
+
+      // 解析每一行：「姓名 序號」或「序號，姓名」（沿用原分享版的規則）
+      function importLines(lines) {
+        var added = 0, skipped = 0, errors = [];
+        var seen = {};
+        Object.keys(roster).forEach(function (n) { seen[n] = true; });
+        var upd = {};
+        var now = Date.now();
+        lines.forEach(function (raw, idx) {
+          var line = String(raw).trim();
+          if (!line) return;
+          var m = line.match(/(\d{5})/);
+          var num = m ? m[1] : null;
+          var name = m ? (line.slice(0, m.index) + " " + line.slice(m.index + 5)).replace(/[,，、\t]/g, " ").replace(/\s+/g, " ").trim() : "";
+          if (!num || !Store.isValidLotteryNumber(num)) {
+            skipped++;
+            if (errors.length < 3) errors.push("第 " + (idx + 1) + " 行：找不到有效的五位數序號");
+            return;
+          }
+          if (!name) {
+            skipped++;
+            if (errors.length < 3) errors.push("第 " + (idx + 1) + " 行：缺少姓名");
+            return;
+          }
+          if (seen[num]) {
+            skipped++;
+            if (errors.length < 3) errors.push("第 " + (idx + 1) + " 行：序號 " + num + " 重複，略過");
+            return;
+          }
+          seen[num] = true;
+          upd[R + "/roster/" + num] = { name: name.slice(0, 40), at: now + added }; // at 遞增，保留匯入順序
+          added++;
+        });
+        return { added: added, skipped: skipped, errors: errors, upd: upd };
+      }
+      function importSummary(res, extraSkipped) {
+        return "匯入完成：新增 " + res.added + " 筆，略過 " + (res.skipped + (extraSkipped || 0)) + " 行。" +
+          (res.errors.length ? " " + res.errors.join("；") : "");
+      }
+      function runImport(lines, msgId, extraSkipped) {
+        var res = importLines(lines);
+        if (!res.added) { showMsg(msgId, importSummary(res, extraSkipped), true); return Promise.resolve(res); }
+        showMsg(msgId, "匯入中…");
+        return save(res.upd).then(function () { showMsg(msgId, importSummary(res, extraSkipped)); return res; });
+      }
+
+      $("importBtn").addEventListener("click", function () {
+        var text = $("importText").value;
+        if (!text.trim()) return;
+        runImport(text.split(/\r?\n/), "importMsg").then(function (res) { if (res.added) $("importText").value = ""; });
+      });
+
+      // ---------- Excel / CSV 匯入（沿用原分享版） ----------
+      function cellText(v) { return v === null || v === undefined ? "" : String(v).trim(); }
+      function numberFromCell(v) {
+        if (typeof v === "number") return (Number.isInteger(v) && v >= 30001 && v <= 99999) ? String(v) : null;
+        if (typeof v === "string") {
+          var t = v.trim()
+            .replace(/[０-９]/g, function (c) { return String.fromCharCode(c.charCodeAt(0) - 0xfee0); })
+            .replace(/\s+/g, "");
+          return Store.isValidLotteryNumber(t) ? t : null;
+        }
+        return null;
+      }
+      function rowsToLines(rows) {
+        var lines = [], badRows = 0;
+        rows.forEach(function (row) {
+          var cells = Array.isArray(row) ? row : [];
+          var texts = cells.map(cellText);
+          if (texts.every(function (t) { return t === ""; })) return;
+          var numIdx = -1, num = "";
+          for (var i = 0; i < cells.length; i++) {
+            var n = numberFromCell(cells[i]);
+            if (n) { numIdx = i; num = n; break; }
+          }
+          if (numIdx === -1) { badRows++; return; }
+          var name = texts.filter(function (_, i) { return i !== numIdx; }).join(" ").trim();
+          if (!name) { badRows++; return; }
+          lines.push(name + " " + num);
+        });
+        return { lines: lines, badRows: badRows };
+      }
+      var NO_ROWS = "在檔案裡找不到「姓名＋五位數序號（30001～99999）」的資料列，請確認第一張工作表的內容。";
+      $("fileBtn").addEventListener("click", function () { $("fileInput").click(); });
+      $("fileInput").addEventListener("change", function () {
+        var file = this.files && this.files[0];
+        this.value = "";
+        if (!file) return;
+        showMsg("fileMsg", "");
+        var isCsv = /\.csv$/i.test(file.name) || file.type === "text/csv";
+        var rowsPromise = (isCsv || typeof XLSX === "undefined")
+          ? file.text().then(function (text) { return text.split(/\r?\n/).map(function (l) { return l.split(/[,，\t]/); }); })
+          : file.arrayBuffer().then(function (buf) {
+              var wb = XLSX.read(buf, { type: "array" });
+              var sheet = wb.Sheets[wb.SheetNames[0]];
+              if (!sheet) throw new Error("讀不到檔案裡的工作表，請確認檔案內容。");
+              return XLSX.utils.sheet_to_json(sheet, { header: 1, raw: true, defval: "" });
+            });
+        rowsPromise.then(function (rows) {
+          var parsed = rowsToLines(rows);
+          if (!parsed.lines.length) throw new Error(NO_ROWS);
+          return runImport(parsed.lines, "fileMsg", parsed.badRows);
+        }).catch(function (e) {
+          showMsg("fileMsg", e instanceof Error ? e.message : "檔案匯入失敗，請再試一次", true);
+        });
+      });
+
+      // 清空名單（兩段式確認）
+      function setClearConfirm(on) { show("clearRosterConfirm", on); show("clearRosterBtn", !on); }
+      $("clearRosterBtn").addEventListener("click", function () { setClearConfirm(true); });
+      $("clearRosterNo").addEventListener("click", function () { setClearConfirm(false); });
+      $("clearRosterYes").addEventListener("click", function () {
+        var upd = {}; upd[R + "/roster"] = null;
+        setClearConfirm(false);
+        save(upd);
+      });
+
+      // ---------- 各獎項得主 ----------
+      function renderWinners() {
+        var order = [], groups = {};
+        // draws 是新的在前；分組後組內改成抽出順序
+        draws.forEach(function (d) {
+          var p = d.prize || "（未命名）";
+          if (!groups[p]) { groups[p] = []; order.push(p); }
+          groups[p].push(d);
+        });
+        var ul = $("groups");
+        ul.innerHTML = "";
+        order.forEach(function (p) {
+          var li = el("li");
+          var t = el("div", "group-title font-display", p);
+          t.appendChild(el("small", "", groups[p].length + " 位"));
+          li.appendChild(t);
+          var names = el("div", "names");
+          groups[p].slice().reverse().forEach(function (d) {
+            var c = el("span", "chip", (d.claimed ? "✓ " : "") + d.name);
+            c.appendChild(el("em", "", d.number));
+            if (d.claimed) c.title = "已兌獎";
+            names.appendChild(c);
+          });
+          li.appendChild(names);
+          ul.appendChild(li);
+        });
+        show("groupsEmpty", !draws.length);
+        $("winCount").textContent = draws.length ? "共 " + draws.length + " 位" : "";
+        $("exportBtn").disabled = !draws.length;
+      }
+
+      // 匯出 Excel：依抽出時間排序
+      $("exportBtn").addEventListener("click", function () {
+        if (typeof XLSX === "undefined") { showMsg("fatal", "Excel 元件沒有載入（需要網路），請重新整理再試。", true); return; }
+        var rows = draws.slice().reverse().map(function (d) {
+          return {
+            "獎項": d.prize,
+            "序號": d.number,
+            "姓名": d.name,
+            "抽出時間": new Date(d.time).toLocaleString("zh-TW", { hour12: false }),
+            "兌獎狀態": d.claimed ? "已兌獎" : "未兌獎",
+            "兌獎時間": d.claimed ? new Date(d.claimed.at).toLocaleString("zh-TW", { hour12: false }) : "",
+            "核對人員": d.claimed ? (d.claimed.by || "") : ""
+          };
+        });
+        var ws = XLSX.utils.json_to_sheet(rows);
+        ws["!cols"] = [{ wch: 18 }, { wch: 8 }, { wch: 12 }, { wch: 22 }, { wch: 10 }, { wch: 22 }, { wch: 22 }];
+        var wb = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(wb, ws, "中獎名單");
+        XLSX.writeFile(wb, Store.room + "-中獎名單.xlsx");
+      });
+
+      // ---------- QR Code ----------
+      (function makeQr() {
+        if (typeof QRCode === "undefined") { $("qr").textContent = "QR 元件沒有載入（需要網路）"; return; }
+        new QRCode($("qr"), { text: checkUrl, width: 180, height: 180, correctLevel: QRCode.CorrectLevel.M });
+      })();
+      $("copyUrlBtn").addEventListener("click", function () {
+        var btn = this;
+        (navigator.clipboard ? navigator.clipboard.writeText(checkUrl) : Promise.reject()).then(function () {
+          btn.textContent = "已複製";
+          setTimeout(function () { btn.textContent = "複製連結"; }, 1500);
+        }).catch(function () { window.prompt("請手動複製：", checkUrl); });
+      });
+
+      // ---------- 整體重置 ----------
+      function setResetConfirm(on) {
+        show("resetConfirm", on); show("resetBtn", !on);
+        $("resetConfirmText").textContent = $("resetRoster").checked
+          ? "確定要清除中獎紀錄、查詢資料「和參加名單」嗎？" : "確定要清除所有中獎紀錄與查詢資料嗎？";
+      }
+      $("resetBtn").addEventListener("click", function () { setResetConfirm(true); });
+      $("resetNo").addEventListener("click", function () { setResetConfirm(false); });
+      $("resetYes").addEventListener("click", function () {
+        var now = Date.now();
+        var upd = {};
+        upd[R + "/draws"] = null;
+        upd[P] = null; // 民眾查詢資料
+        upd[R + "/command"] = null;
+        upd[R + "/settings"] = { prize: Store.DEFAULT_SETTINGS.prize, count: Store.DEFAULT_SETTINGS.count, version: now, updatedAt: now };
+        var withRoster = $("resetRoster").checked;
+        if (withRoster) upd[R + "/roster"] = null;
+        sentVersion = now;
+        setResetConfirm(false);
+        save(upd).then(function () {
+          $("prizeInput").value = Store.DEFAULT_SETTINGS.prize;
+          $("countInput").value = String(Store.DEFAULT_SETTINGS.count);
+          $("resetRoster").checked = false;
+          showMsg("resetMsg", "已整體重置" + (withRoster ? "（含名單）" : "") + "：" + fmtTime(now));
+        });
+      });
+    </script>
+  </body>
+</html>

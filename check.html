@@ -1,0 +1,262 @@
+<!doctype html>
+<!--
+  抽獎羊・連動版：民眾查詢頁（手機掃 QR Code 進來，以手機版面為主）
+  對應原 GitHub 專案的 check.html，差別：
+    - 原版用「名字」查；這版用「序號」查，因為同一個人可能有多張券
+    - 一張券一個輸入框（手機數字鍵盤打不出逗號，不適合用分隔符號一次輸入）
+    - 只讀 public/{room}/{序號}：不用登入、看不到姓名、無法列出所有中獎序號（由 Firebase 規則保證）
+    - 顯示兌獎狀態（兌獎核對頁 claim.html 打勾後，這裡會顯示「已兌獎」）
+-->
+<html lang="zh-Hant">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light" />
+    <meta name="theme-color" content="#b91c1c" />
+    <link rel="icon" href="data:," />
+    <title>中獎查詢</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&family=Noto+Serif+TC:wght@700;900&family=Dancing+Script:wght@700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="theme.css" />
+    <script src="firebase-config.js"></script>
+    <script src="shared.js"></script>
+    <style>
+      :root { --surface: #fffdf6; --ink: #4a2410; --dim: #8a6a4a; --border: #e3c98f; --accent: #b91c1c; --accent-dark: #991b1b; --gold: #d4a017; --gold-bright: #f5c542; --ok: #15803d; }
+      * { box-sizing: border-box; }
+      html { -webkit-text-size-adjust: 100%; }
+      body { margin: 0; min-height: 100vh; min-height: 100dvh; font-family: "Noto Sans TC", system-ui, sans-serif; color: var(--ink); background: #f8dcab; }
+      .font-display { font-family: "Noto Serif TC", "Songti TC", Georgia, serif; }
+      .hidden { display: none !important; }
+      /* 手機上背景裝飾縮小一點，燈籠不要擋到內容 */
+      @media (max-width: 600px) {
+        .festive-bg .fb-lantern.a { right: 10px; }
+        .festive-bg .fb-lantern.b { display: none; }
+        .festive-bg .fb-branch.bl { display: none; }
+      }
+
+      .wrap {
+        position: relative; z-index: 2; max-width: 30rem; margin: 0 auto;
+        padding: max(1.25rem, env(safe-area-inset-top)) 1rem calc(2rem + env(safe-area-inset-bottom));
+      }
+      /* 標題 */
+      .brand { margin: 0.5rem 0 0.25rem; text-align: center; transform: rotate(-3deg); white-space: nowrap; }
+      .brand span { text-shadow: 2px 0 #fff6dc, -2px 0 #fff6dc, 0 2px #fff6dc, 0 -2px #fff6dc, 0 4px 8px rgba(122, 40, 10, 0.25); }
+      .brand .zh { font-family: "Noto Serif TC", serif; font-weight: 900; font-size: 1.9rem; color: #c1121f; }
+      .brand .en { font-family: "Dancing Script", cursive; font-weight: 700; font-size: 2.3rem; color: #d99a0b; margin: 0 2px; }
+
+      .card {
+        margin-top: 0.9rem; background: rgba(255, 253, 246, 0.97); border: 2px solid var(--gold); border-radius: 1.1rem;
+        padding: 1.1rem 1rem 1.2rem; box-shadow: 0 12px 30px rgba(122, 72, 20, 0.22);
+      }
+      h1 { margin: 0; text-align: center; font-size: 1.6rem; font-weight: 900; color: var(--accent); letter-spacing: 0.12em; }
+      .sub { margin: 0.25rem 0 1rem; text-align: center; color: var(--dim); font-size: 0.92rem; }
+
+      /* 序號輸入：一張券一格 */
+      .tickets { display: flex; flex-direction: column; gap: 0.55rem; }
+      .ticket { display: flex; align-items: center; gap: 0.5rem; }
+      .ticket .no { flex-shrink: 0; width: 3.2rem; font-size: 0.85rem; font-weight: 700; color: var(--dim); }
+      .ticket input {
+        flex: 1; min-width: 0; height: 3.4rem; border: 2px solid var(--border); border-radius: 0.75rem; background: #fff;
+        padding: 0 0.9rem; font-size: 1.6rem; font-weight: 700; letter-spacing: 0.3em; color: var(--ink);
+        font-family: "Noto Serif TC", serif; text-align: center;
+      }
+      .ticket input:focus { outline: none; border-color: var(--gold); box-shadow: 0 0 0 3px rgba(245, 197, 66, 0.35); }
+      .ticket input.bad { border-color: var(--accent); }
+      .ticket .rm {
+        flex-shrink: 0; width: 2.75rem; height: 2.75rem; border-radius: 999px; border: 1px solid var(--border);
+        background: #fff; color: var(--dim); font-size: 1.3rem; line-height: 1; cursor: pointer;
+      }
+      .add {
+        margin-top: 0.6rem; width: 100%; min-height: 2.9rem; border: 2px dashed var(--border); border-radius: 0.75rem;
+        background: transparent; color: #7c2d12; font-weight: 700; font-size: 1rem; font-family: inherit; cursor: pointer;
+      }
+      .add:disabled { opacity: 0.5; }
+      .btn {
+        width: 100%; margin-top: 0.9rem; min-height: 3.4rem; border: none; border-radius: 999px;
+        font-size: 1.35rem; font-weight: 900; letter-spacing: 0.25em; color: #fff; font-family: "Noto Serif TC", serif; cursor: pointer;
+        background: linear-gradient(to bottom, #ef3b3b, #b31217 60%, #8f1418); outline: 3px solid var(--gold);
+        box-shadow: 0 8px 16px -4px rgba(74, 36, 16, 0.45);
+      }
+      .btn:disabled { opacity: 0.6; }
+      .err { margin: 0.75rem 0 0; color: var(--accent); font-weight: 700; font-size: 0.95rem; }
+
+      /* 查詢結果 */
+      .banner { margin: 1.1rem 0 0; text-align: center; animation: pop 0.5s cubic-bezier(0.2, 1.4, 0.4, 1) both; }
+      .banner .big { display: block; font-size: 1.9rem; font-weight: 900; color: var(--accent); }
+      .banner .small { display: block; margin-top: 0.15rem; font-size: 0.95rem; color: var(--dim); font-weight: 500; }
+      .banner.lose .big { font-size: 1.25rem; color: #7c2d12; }
+      .results { list-style: none; margin: 0.8rem 0 0; padding: 0; display: flex; flex-direction: column; gap: 0.6rem; }
+      .res { border-radius: 0.9rem; padding: 0.75rem 0.9rem; border: 1px solid var(--border); background: #fff; display: flex; align-items: center; gap: 0.75rem; animation: pop 0.45s cubic-bezier(0.2, 1.4, 0.4, 1) both; }
+      .res .num { font-family: "Noto Serif TC", serif; font-size: 1.35rem; font-weight: 900; letter-spacing: 0.15em; color: #7c2d12; flex-shrink: 0; }
+      .res .info { flex: 1; min-width: 0; text-align: right; }
+      .res .prize { display: block; font-weight: 900; font-size: 1.05rem; overflow-wrap: anywhere; }
+      .res .state { display: block; font-size: 0.82rem; color: var(--dim); margin-top: 0.1rem; }
+      .res.lose .prize { color: var(--dim); font-weight: 700; }
+      .res.win { background: linear-gradient(to bottom, #dc2626, var(--accent-dark)); border: 2px solid var(--gold-bright); box-shadow: 0 6px 16px rgba(153, 27, 27, 0.35); }
+      .res.win .num { color: #fff3c4; }
+      .res.win .prize { color: #fff; font-size: 1.2rem; }
+      .res.win .state { color: #ffe7a0; font-weight: 700; }
+      .res.claimed { background: linear-gradient(to bottom, #fdf2d6, #f6e2ad); border: 2px solid var(--gold); }
+      .res.claimed .num { color: #7c2d12; }
+      .res.claimed .prize { color: var(--accent); }
+      .res.claimed .state { color: var(--ok); }
+      @keyframes pop { 0% { transform: scale(0.85); opacity: 0; } 60% { transform: scale(1.03); opacity: 1; } 100% { transform: scale(1); } }
+
+      .guide { margin: 1rem 0 0; padding: 0.75rem 0.9rem; border-radius: 0.75rem; background: #fff8e6; border: 1px solid var(--border); font-size: 0.88rem; line-height: 1.6; color: #6b4a2a; }
+      .foot { margin-top: 0.9rem; text-align: center; font-size: 0.78rem; color: #7c5a3a; }
+      @media (prefers-reduced-motion: reduce) { .res, .banner { animation: none; } }
+    </style>
+  </head>
+  <body>
+    <div class="festive-bg" aria-hidden="true"></div>
+    <script src="theme-bg.js"></script>
+
+    <div class="wrap">
+      <p class="brand" aria-hidden="true"><span class="zh">好運</span><span class="en">yang</span><span class="zh">起來</span></p>
+      <div class="card">
+        <h1 class="font-display">中獎查詢</h1>
+        <p class="sub">輸入抽獎券上的五位數序號</p>
+        <form id="form" novalidate>
+          <div class="tickets" id="tickets"></div>
+          <button type="button" class="add" id="addBtn">＋ 再加一張券</button>
+          <button type="submit" class="btn" id="btn">查詢</button>
+        </form>
+        <p class="err hidden" id="err" role="alert"></p>
+        <div aria-live="polite">
+          <p class="banner hidden" id="banner"><span class="big" id="bannerBig"></span><span class="small" id="bannerSmall"></span></p>
+          <ul class="results" id="results"></ul>
+        </div>
+        <p class="guide hidden" id="guide">中獎的朋友，請帶著<strong>抽獎券</strong>到兌獎處，工作人員核對序號後就能領獎。</p>
+      </div>
+      <p class="foot" id="foot"></p>
+    </div>
+
+    <script>
+      "use strict";
+      var Store = window.LotteryStore;
+      var MAX = 20;
+      var SAVE_KEY = "lottery-sheep-mytickets:" + Store.room; // 記住這支手機查過的序號
+      function $(id) { return document.getElementById(id); }
+      function el(tag, cls, text) {
+        var n = document.createElement(tag);
+        if (cls) n.className = cls;
+        if (text !== undefined) n.textContent = text;
+        return n;
+      }
+      function showErr(msg) { $("err").textContent = msg || ""; $("err").classList.toggle("hidden", !msg); }
+      // 全形數字轉半形、只留數字
+      function clean(s) { return s.replace(/[０-９]/g, function (c) { return String.fromCharCode(c.charCodeAt(0) - 0xfee0); }).replace(/\D/g, "").slice(0, 5); }
+      function fmt(t) { return new Date(t).toLocaleString("zh-TW", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit", hour12: false }); }
+
+      $("foot").textContent = "活動場次 " + Store.room + "　·　抽獎進行中，結果會即時更新，可稍後再查";
+
+      // ---------- 序號輸入格 ----------
+      function inputs() { return Array.prototype.slice.call($("tickets").querySelectorAll("input")); }
+      function renumber() {
+        var rows = $("tickets").children;
+        for (var i = 0; i < rows.length; i++) {
+          rows[i].querySelector(".no").textContent = "第 " + (i + 1) + " 張";
+          rows[i].querySelector("input").setAttribute("aria-label", "第 " + (i + 1) + " 張券的序號");
+          rows[i].querySelector(".rm").classList.toggle("hidden", rows.length === 1);
+        }
+        $("addBtn").disabled = rows.length >= MAX;
+      }
+      function addTicket(value, focus) {
+        if ($("tickets").children.length >= MAX) return;
+        var row = el("div", "ticket");
+        row.appendChild(el("span", "no"));
+        var inp = el("input");
+        inp.type = "text"; inp.inputMode = "numeric"; inp.autocomplete = "off";
+        inp.setAttribute("pattern", "[0-9]*"); inp.maxLength = 5; inp.placeholder = "＿＿＿＿＿";
+        inp.value = value || "";
+        inp.addEventListener("input", function () {
+          inp.value = clean(inp.value);
+          inp.classList.remove("bad");
+          // 打滿 5 碼自動跳到下一格（有下一格才跳）
+          if (inp.value.length === 5) {
+            var list = inputs();
+            var next = list[list.indexOf(inp) + 1];
+            if (next && !next.value) next.focus();
+          }
+        });
+        var rm = el("button", "rm", "×");
+        rm.type = "button";
+        rm.setAttribute("aria-label", "移除這張券");
+        rm.addEventListener("click", function () { row.remove(); renumber(); });
+        row.appendChild(inp);
+        row.appendChild(rm);
+        $("tickets").appendChild(row);
+        renumber();
+        if (focus) inp.focus();
+      }
+      $("addBtn").addEventListener("click", function () { addTicket("", true); });
+
+      // 預填上次查過的序號
+      var saved = [];
+      try { saved = JSON.parse(localStorage.getItem(SAVE_KEY)) || []; } catch (e) {}
+      if (saved.length) saved.slice(0, MAX).forEach(function (n) { addTicket(n); });
+      else addTicket("");
+
+      // ---------- 查詢 ----------
+      $("form").addEventListener("submit", function (ev) {
+        ev.preventDefault();
+        showErr("");
+        $("results").innerHTML = "";
+        $("banner").classList.add("hidden");
+        $("guide").classList.add("hidden");
+
+        var list = inputs();
+        var nums = [], bad = false;
+        list.forEach(function (inp) {
+          var v = inp.value;
+          if (!v) return;
+          if (!Store.isValidLotteryNumber(v)) { inp.classList.add("bad"); bad = true; return; }
+          if (nums.indexOf(v) < 0) nums.push(v);
+        });
+        if (bad) { showErr("紅框的序號格式不對（要是 30001～99999 的五位數字）"); return; }
+        if (!nums.length) { showErr("請輸入序號"); if (list[0]) list[0].focus(); return; }
+        if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); // 收起手機鍵盤，才看得到結果
+        try { localStorage.setItem(SAVE_KEY, JSON.stringify(nums)); } catch (e) {}
+
+        $("btn").disabled = true;
+        $("btn").textContent = "查詢中…";
+        // 一個序號查一次 public/{room}/{序號}；規則不允許整包讀取
+        Promise.all(nums.map(function (num) {
+          return Store.get(Store.P + "/" + num).then(function (v) { return { num: num, hit: v }; });
+        })).then(function (rows) {
+          var wins = rows.filter(function (x) { return x.hit; });
+          $("bannerBig").textContent = wins.length
+            ? (rows.length === 1 ? "🎉 恭喜中獎！" : "🎉 恭喜！" + wins.length + " 張中獎")
+            : "這次還沒有中獎";
+          $("bannerSmall").textContent = wins.length ? "" : "抽獎還在進行的話，等等可以再查一次";
+          $("banner").classList.toggle("lose", !wins.length);
+          $("banner").classList.remove("hidden");
+          // 中獎的排前面
+          rows.sort(function (a, b) { return (b.hit ? 1 : 0) - (a.hit ? 1 : 0); });
+          rows.forEach(function (x, i) {
+            var claimed = x.hit && x.hit.claimedAt;
+            var li = el("li", "res " + (x.hit ? (claimed ? "claimed" : "win") : "lose"));
+            li.style.animationDelay = (i * 0.07) + "s";
+            li.appendChild(el("span", "num", x.num));
+            var info = el("span", "info");
+            info.appendChild(el("span", "prize", x.hit ? x.hit.prize || "中獎" : "未中獎"));
+            if (x.hit) info.appendChild(el("span", "state", claimed ? "✓ 已兌獎（" + fmt(x.hit.claimedAt) + "）" : "尚未兌獎，請到兌獎處領取"));
+            li.appendChild(info);
+            $("results").appendChild(li);
+          });
+          $("guide").classList.toggle("hidden", !wins.some(function (x) { return !x.hit.claimedAt; }));
+          $("banner").scrollIntoView({ behavior: "smooth", block: "start" });
+        }).catch(function (e) {
+          showErr("查詢失敗：" + (e && e.message ? e.message : "請檢查網路後再試"));
+        }).then(function () {
+          $("btn").disabled = false;
+          $("btn").textContent = "查詢";
+        });
+      });
+    </script>
+  </body>
+</html>

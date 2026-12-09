@@ -1,0 +1,265 @@
+/*
+ * shared.js — 抽獎頁（index.html）、設定頁（control.html）、民眾查詢頁（check.html）共用的資料層。
+ *
+ * 兩種模式，三個頁面的寫法完全一樣：
+ *   1. Firebase 模式：firebase-config.js 有填設定時使用。資料放在 Firebase Realtime Database，
+ *      手機、投影電腦、民眾的手機都能即時同步。工作人員要登入；民眾查詢不用登入。
+ *   2. 本機測試模式：沒填設定（或網址加 ?local=1）時使用。資料存在這台電腦瀏覽器的 localStorage，
+ *      只能同一個瀏覽器的分頁互相同步（就是上一版的做法，也是原 GitHub 專案 demo-state.js 的做法）。
+ *
+ * 資料結構（兩種模式相同）：
+ *   rooms/{room}/settings          設定頁送出的 {prize, count, version, updatedAt}
+ *   rooms/{room}/stage             抽獎頁回報 {version, prize, count, phase, at}
+ *   rooms/{room}/roster/{序號}     參加名單 {name, at}；用序號當 key，天然不會重複
+ *   rooms/{room}/draws/{id}        中獎紀錄 {name, number, prize, batch, time, seq, claimed?: {at, by}}
+ *   rooms/{room}/command           設定頁遙控指令 {id, type: "draw", at}
+ *   public/{room}/{序號}           給民眾查詢用 {prize, time, claimedAt?}；不放姓名，而且規則只允許「一次查一個序號」
+ *
+ * 用一般 <script>（不是 ES module）+ 動態 import 載入 Firebase，
+ * 這樣本機測試模式雙擊檔案（file://）也能跑。
+ */
+(function () {
+  "use strict";
+
+  var FIREBASE_VERSION = "12.6.0";
+  var LOCAL_KEY = "lottery-sheep-localdb";
+
+  // ---------- 房間 ----------
+  // 從網址取房間代號；只留英數、底線、連字號（Firebase 路徑不能有 . # $ [ ]）
+  function getRoom() {
+    var raw = new URLSearchParams(window.location.search).get("room") || "default";
+    return raw.replace(/[^\w-]/g, "").slice(0, 40) || "default";
+  }
+  var room = getRoom();
+  var R = "rooms/" + room;   // 工作人員資料
+  var P = "public/" + room;  // 民眾查詢資料
+
+  var forceLocal = new URLSearchParams(window.location.search).get("local") === "1";
+  var cfg = window.FIREBASE_CONFIG;
+  var mode = (!forceLocal && cfg && cfg.apiKey) ? "firebase" : "local";
+
+  // 路徑工具："a/b/c" → ["a","b","c"]
+  function parts(path) { return String(path).split("/").filter(Boolean); }
+  function clone(v) { return v === undefined ? null : JSON.parse(JSON.stringify(v)); }
+
+  // =====================================================================
+  // 本機測試模式：整棵資料樹存在 localStorage 一個 key 裡
+  // =====================================================================
+  function createLocalBackend() {
+    var listeners = []; // {path, cb, last}
+    var channel = null;
+    try { if ("BroadcastChannel" in window) channel = new BroadcastChannel(LOCAL_KEY); } catch (e) {}
+
+    function loadTree() {
+      try { return JSON.parse(window.localStorage.getItem(LOCAL_KEY)) || {}; } catch (e) { return {}; }
+    }
+    function getAt(tree, path) {
+      var node = tree;
+      var ps = parts(path);
+      for (var i = 0; i < ps.length; i++) {
+        if (node === null || typeof node !== "object") return null;
+        node = node[ps[i]];
+        if (node === undefined) return null;
+      }
+      return node === undefined ? null : node;
+    }
+    // 在樹上設定或刪除（value 為 null）某個路徑，並清掉刪除後變空的上層
+    function setAt(tree, path, value) {
+      var ps = parts(path);
+      var stack = [tree];
+      var node = tree;
+      for (var i = 0; i < ps.length - 1; i++) {
+        if (node[ps[i]] === null || typeof node[ps[i]] !== "object") {
+          if (value === null) return;
+          node[ps[i]] = {};
+        }
+        node = node[ps[i]];
+        stack.push(node);
+      }
+      var last = ps[ps.length - 1];
+      if (value === null) delete node[last];
+      else node[last] = clone(value);
+      // 往上清空物件（Firebase 也是這樣：沒有子節點的節點就不存在）
+      for (var j = stack.length - 1; j > 0; j--) {
+        if (Object.keys(stack[j]).length === 0) delete stack[j - 1][ps[j - 1]];
+        else break;
+      }
+    }
+    function notifyAll() {
+      var tree = loadTree();
+      listeners.forEach(function (l) {
+        var v = getAt(tree, l.path);
+        var s = JSON.stringify(v);
+        if (s === l.last) return; // 沒變就不通知
+        l.last = s;
+        l.cb(clone(v));
+      });
+    }
+    window.addEventListener("storage", function (ev) { if (ev.key === LOCAL_KEY) notifyAll(); });
+    if (channel) channel.addEventListener("message", notifyAll);
+
+    return {
+      init: function () { return Promise.resolve(); },
+      // 本機模式不用登入，直接當作已登入
+      onAuth: function (cb) { setTimeout(function () { cb({ uid: "local", email: "本機測試模式" }); }, 0); },
+      signIn: function () { return Promise.resolve(); },
+      signOut: function () { return Promise.resolve(); },
+      watch: function (path, cb) {
+        var v = getAt(loadTree(), path);
+        var l = { path: path, cb: cb, last: JSON.stringify(v) };
+        listeners.push(l);
+        setTimeout(function () { cb(clone(v)); }, 0);
+      },
+      get: function (path) { return Promise.resolve(clone(getAt(loadTree(), path))); },
+      // 一次寫入多個路徑（對應 Firebase 的 update(ref(db), {...})）
+      commit: function (updates) {
+        var tree = loadTree();
+        Object.keys(updates).forEach(function (p) { setAt(tree, p, updates[p] === undefined ? null : updates[p]); });
+        try {
+          window.localStorage.setItem(LOCAL_KEY, JSON.stringify(tree));
+        } catch (e) {
+          return Promise.reject(new Error("瀏覽器儲存空間已滿，無法存檔"));
+        }
+        if (channel) { try { channel.postMessage(1); } catch (e) {} }
+        notifyAll(); // 自己這頁也要通知
+        return Promise.resolve();
+      },
+      newId: function () { return Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
+    };
+  }
+
+  // =====================================================================
+  // Firebase 模式（Realtime Database + Email/密碼登入）
+  // =====================================================================
+  function createFirebaseBackend() {
+    var fb = null; // 載入後的 SDK 函式與實例
+    var base = "https://www.gstatic.com/firebasejs/" + FIREBASE_VERSION + "/";
+    var ready = null;
+
+    function init() {
+      if (ready) return ready;
+      ready = Promise.all([
+        import(base + "firebase-app.js"),
+        import(base + "firebase-auth.js"),
+        import(base + "firebase-database.js")
+      ]).then(function (mods) {
+        var appMod = mods[0], authMod = mods[1], dbMod = mods[2];
+        var app = appMod.initializeApp(cfg);
+        fb = {
+          auth: authMod.getAuth(app),
+          db: dbMod.getDatabase(app),
+          authMod: authMod,
+          dbMod: dbMod
+        };
+      });
+      return ready;
+    }
+    function translateError(e) {
+      var code = (e && e.code) || "";
+      var map = {
+        "auth/invalid-credential": "帳號或密碼錯誤",
+        "auth/invalid-email": "Email 格式不對",
+        "auth/user-disabled": "這個帳號已被停用",
+        "auth/too-many-requests": "嘗試太多次，請稍後再試",
+        "auth/network-request-failed": "網路連線失敗",
+        "PERMISSION_DENIED": "沒有權限：這個帳號還沒加入管理員（admins）"
+      };
+      var msg = map[code] || (String(e && e.message || e).indexOf("permission_denied") >= 0 ? map.PERMISSION_DENIED : "");
+      var err = new Error(msg || ("Firebase 錯誤：" + (e && e.message || e)));
+      err.code = code;
+      return err;
+    }
+
+    return {
+      init: init,
+      onAuth: function (cb) {
+        init().then(function () { fb.authMod.onAuthStateChanged(fb.auth, function (u) { cb(u ? { uid: u.uid, email: u.email } : null); }); });
+      },
+      signIn: function (email, password) {
+        return init().then(function () {
+          return fb.authMod.signInWithEmailAndPassword(fb.auth, email, password);
+        }).catch(function (e) { throw translateError(e); });
+      },
+      signOut: function () { return init().then(function () { return fb.authMod.signOut(fb.auth); }); },
+      // 監聽某路徑；onError 收到沒權限等錯誤（Firebase 出錯後會自動取消監聽）
+      watch: function (path, cb, onError) {
+        init().then(function () {
+          fb.dbMod.onValue(fb.dbMod.ref(fb.db, path), function (snap) { cb(snap.val()); }, function (e) {
+            if (onError) onError(translateError(e));
+          });
+        });
+      },
+      get: function (path) {
+        return init().then(function () {
+          return fb.dbMod.get(fb.dbMod.ref(fb.db, path));
+        }).then(function (snap) { return snap.val(); }).catch(function (e) { throw translateError(e); });
+      },
+      commit: function (updates) {
+        var clean = {};
+        Object.keys(updates).forEach(function (k) { clean[k] = updates[k] === undefined ? null : updates[k]; });
+        return init().then(function () {
+          return fb.dbMod.update(fb.dbMod.ref(fb.db), clean);
+        }).catch(function (e) { throw translateError(e); });
+      },
+      // Firebase 的 push key 依時間排序，當中獎紀錄 id 剛好
+      newId: function () { return fb ? fb.dbMod.push(fb.dbMod.ref(fb.db, R + "/draws")).key : Date.now().toString(36); }
+    };
+  }
+
+  var backend = mode === "firebase" ? createFirebaseBackend() : createLocalBackend();
+
+  // ---------- 共用的小工具 ----------
+  var DEFAULT_SETTINGS = { prize: "幸運獎", count: 1, version: 0, updatedAt: 0 };
+
+  function normalizeSettings(s) {
+    s = s || {};
+    var count = Math.floor(Number(s.count));
+    return {
+      prize: String(s.prize || "").trim().slice(0, 30) || DEFAULT_SETTINGS.prize,
+      count: count >= 1 && count <= 999 ? count : 1,
+      version: Number(s.version) || 0,
+      updatedAt: Number(s.updatedAt) || 0
+    };
+  }
+  // roster 物件 {序號: {name, at}} → 陣列，依加入順序
+  function rosterToList(obj) {
+    obj = obj || {};
+    return Object.keys(obj).map(function (num) {
+      return { number: num, name: (obj[num] && obj[num].name) || "", at: (obj[num] && obj[num].at) || 0 };
+    }).sort(function (a, b) { return a.at - b.at || (a.number < b.number ? -1 : 1); });
+  }
+  // draws 物件 {id: {...}} → 陣列，新的在前（同一輪依抽出順序 seq）
+  function drawsToList(obj) {
+    obj = obj || {};
+    return Object.keys(obj).map(function (id) {
+      var d = obj[id] || {};
+      // claimed：兌獎核對頁打勾後寫入 {at, by}，沒有就是還沒兌獎
+      return { id: id, name: d.name || "", number: d.number || "", prize: d.prize || "", batch: d.batch || 0, time: d.time || 0, seq: d.seq || 0, claimed: d.claimed || null };
+    }).sort(function (a, b) { return b.batch - a.batch || a.seq - b.seq; });
+  }
+  function isValidLotteryNumber(s) {
+    if (!/^\d{5}$/.test(s)) return false;
+    var v = Number(s);
+    return v >= 30001 && v <= 99999;
+  }
+
+  window.LotteryStore = {
+    mode: mode,
+    room: room,
+    R: R,
+    P: P,
+    init: backend.init,
+    onAuth: backend.onAuth,
+    signIn: backend.signIn,
+    signOut: backend.signOut,
+    watch: backend.watch,
+    get: backend.get,
+    commit: backend.commit,
+    newId: backend.newId,
+    DEFAULT_SETTINGS: DEFAULT_SETTINGS,
+    normalizeSettings: normalizeSettings,
+    rosterToList: rosterToList,
+    drawsToList: drawsToList,
+    isValidLotteryNumber: isValidLotteryNumber
+  };
+})();
