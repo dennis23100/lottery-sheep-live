@@ -943,9 +943,13 @@
       Store.onAuth(function (user) {
         if (!user) {
           $("loginRoot").classList.remove("hidden");
+          // 登入了但沒有抽獎頁權限：顯示原因，按按鈕可以換 Google 帳號
+          var why = Store.deniedMessage ? Store.deniedMessage() : "";
+          if (why) { $("loginErr").textContent = why; $("loginErr").classList.remove("hidden"); }
           return;
         }
         currentEmail = user.email || "";
+        if (user.public) { $("conn").textContent = "雲端連線・免登入"; }
         $("loginRoot").classList.add("hidden");
         startWatching();
       });

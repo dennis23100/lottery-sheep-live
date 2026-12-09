@@ -112,6 +112,14 @@
       details.fold[open] > summary::after { content: "收合 ▴"; }
       details.fold[open] > summary { margin-bottom: 0.75rem; }
       .danger { border-color: #fca5a5; background: #fff5f5; }
+      /* 🔧 權限設定 */
+      .tool-btn { border: 1px solid var(--border); border-radius: 999px; background: #fff; width: 2rem; height: 2rem; font-size: 1rem; line-height: 1; cursor: pointer; }
+      .tool-btn:hover { background: #fff3c4; }
+      .perm-row { display: flex; align-items: center; gap: 0.5rem 0.9rem; flex-wrap: wrap; border-top: 1px dashed var(--border); padding: 0.5rem 0; }
+      .perm-row .who { flex: 1 1 12rem; font-weight: 700; word-break: break-all; }
+      .perm-row label { display: inline-flex; align-items: center; gap: 0.25rem; font-size: 0.95rem; white-space: nowrap; }
+      .perm-row input[type=checkbox] { width: 1.1rem; height: 1.1rem; }
+      .perm-row .owner-tag { font-size: 0.85rem; color: var(--dim); }
       .danger h2 { color: var(--accent); }
       .login { max-width: 24rem; margin: 2rem auto 0; }
     </style>
@@ -123,6 +131,7 @@
         <div class="meta">
           <span>場次（room）：<b id="roomName"></b></span>
           <span class="badge" id="modeBadge"></span>
+          <button type="button" class="tool-btn hidden" id="permBtn" title="權限設定（只有最高管理員看得到）" aria-label="權限設定">🔧</button>
           <span id="userBox" class="hidden"><span id="userEmail"></span> <button type="button" class="btn-line" id="logoutBtn">登出</button></span>
         </div>
       </header>
@@ -135,7 +144,7 @@
           <button type="submit" class="big-btn" id="loginBtn" style="margin-top:0.9rem">用 Google 登入</button>
           <p class="err hidden" id="loginErr" role="alert"></p>
         </form>
-        <p class="hint">帳號在 Firebase 主控台建立（見「Firebase設定說明.md」）。登入一次之後這支手機會記住。</p>
+        <p class="hint">沒有權限的話，請最高管理員到設定頁的 🔧 權限設定加入你的 Gmail。登入一次之後這支手機會記住。</p>
       </section>
 
       <p class="err hidden" id="fatal" role="alert" style="margin-top:1rem"></p>
@@ -249,18 +258,6 @@
           </div>
         </section>
 
-        <!-- 工作人員名單（白名單）：只有最高管理員看得到、改得動；做法對應議員網站後台「08 團隊協作白名單」 -->
-        <section class="card hidden" id="staffCard" aria-labelledby="staffTitle">
-          <h2 class="font-display" id="staffTitle">工作人員名單 <small>共 <span id="staffCount">0</span> 人</small></h2>
-          <p class="hint" style="margin:0">加進來的 Gmail 就能用 Google 登入抽獎頁、設定頁、兌獎核對頁。最高管理員 <b id="ownerEmail"></b> 不用加，永遠有權限；這個區塊也只有最高管理員看得到。</p>
-          <div class="row" style="margin-top:0.6rem">
-            <input id="staffInput" type="email" class="field grow" placeholder="工作人員 Gmail（例如 helper@gmail.com）" aria-label="工作人員 Gmail" style="margin-top:0" />
-            <button type="button" id="staffAddBtn" class="btn-red">加入</button>
-          </div>
-          <p class="err hidden" id="staffErr" role="alert"></p>
-          <div id="staffList" style="margin-top:0.6rem"></div>
-        </section>
-
         <!-- 整體重置 -->
         <section class="card danger" aria-labelledby="resetTitle">
           <h2 class="font-display" id="resetTitle">整體重置</h2>
@@ -279,6 +276,36 @@
           <p class="msg hidden" id="resetMsg" role="status"></p>
         </section>
       </main>
+
+      <!-- 🔧 權限設定：只有最高管理員看得到。做法參考議員網站後台「團隊協作白名單」，再加上分頁權限與免登入開關 -->
+      <div id="permView" class="hidden">
+        <div class="row" style="justify-content:space-between;margin-top:1rem">
+          <h2 class="font-display" style="margin:0">🔧 權限設定</h2>
+          <button type="button" class="btn-line" id="permBack">← 回設定頁</button>
+        </div>
+
+        <section class="card" aria-labelledby="pubTitle">
+          <h2 class="font-display" id="pubTitle">不用登入也能使用的頁面</h2>
+          <p class="hint" style="margin:0">打勾的頁面，任何人拿到網址<b>不用登入</b>就能使用（包含寫入：抽獎、改設定、打勾兌獎）。建議只在活動當下、網址不外流時才打開。民眾查詢頁本來就不用登入。</p>
+          <div id="pubList" style="margin-top:0.5rem"></div>
+          <p class="err hidden" id="pubErr" role="alert"></p>
+        </section>
+
+        <section class="card" aria-labelledby="staffTitle">
+          <h2 class="font-display" id="staffTitle">Google 帳號與權限 <small>共 <span id="staffCount">0</span> 人</small></h2>
+          <p class="hint" style="margin:0">加入 Gmail 並勾選他能用的頁面。沒勾的頁面，他登入後會看到「沒有權限」。</p>
+          <div class="sub">
+            <p class="sub-title">加入 Google 帳號</p>
+            <div class="row">
+              <input id="staffInput" type="email" class="field grow" placeholder="Gmail（例如 helper@gmail.com）" aria-label="要加入的 Gmail" style="margin-top:0" />
+              <button type="button" id="staffAddBtn" class="btn-red">加入</button>
+            </div>
+            <div class="row" id="newPages" style="margin-top:0.4rem;gap:0.9rem"></div>
+            <p class="err hidden" id="staffErr" role="alert"></p>
+          </div>
+          <div class="perm-table" id="staffList" style="margin-top:0.6rem"></div>
+        </section>
+      </div>
     </div>
 
     <script>
@@ -333,12 +360,24 @@
 
       // ---------- 登入 ----------
       var started = false;
+      var currentUser = null;
       Store.onAuth(function (user) {
+        currentUser = user;
         show("loginCard", !user);
-        show("main", !!user);
+        show("main", !!user && $("permView").classList.contains("hidden"));
         show("userBox", !!user && Store.mode === "firebase");
-        if (!user) return;
-        $("userEmail").textContent = user.email || "";
+        show("permBtn", !!(user && user.owner));
+        if (!user) {
+          // 登入了但沒有這一頁的權限：把原因顯示在登入框，可以按按鈕換帳號
+          var why = Store.deniedMessage ? Store.deniedMessage() : "";
+          $("loginErr").textContent = why;
+          show("loginErr", !!why);
+          return;
+        }
+        // 免登入模式：右上顯示「免登入」＋「登入」鈕（管理員要登入才看得到 🔧）
+        $("userEmail").textContent = user.public ? "免登入模式" : (user.email || "");
+        $("logoutBtn").textContent = user.public ? "登入" : "登出";
+        if (user.owner) startPerm();
         startWatching(user);
       });
       $("loginForm").addEventListener("submit", function (ev) {
@@ -351,13 +390,16 @@
         }).then(function () { $("loginBtn").disabled = false; });
       });
       $("logoutBtn").addEventListener("click", function () {
+        if (currentUser && currentUser.public) {
+          Store.signIn().then(function () { window.location.reload(); }, function (e) { showMsg("fatal", e.message, true); });
+          return;
+        }
         Store.signOut().then(function () { window.location.reload(); });
       });
 
       function startWatching(user) {
         if (started) return;
         started = true;
-        startStaff(user);
         // 第一次讀取就沒權限：多半是這個 Google 帳號還不在工作人員名單，顯示目前登入的 Email 方便換帳號
         function onErr(e) {
           showMsg("fatal", e.message + (user.uid !== "local" ? "（目前登入：" + (user.email || "") + "，可按右上「登出」換帳號）" : ""), true);
@@ -390,35 +432,101 @@
         }, onErr);
       }
 
-      // ---------- 工作人員名單（只有最高管理員；本機測試模式也顯示，方便試用） ----------
+      // ---------- 🔧 權限設定（只有最高管理員；本機測試模式也顯示，方便試用） ----------
+      var PAGES = [["index", "抽獎頁"], ["control", "設定頁"], ["claim", "兌獎頁"]];
       var staff = {};
+      var access = {};
       var staffConfirm = null; // 正在確認移除的 key
-      function startStaff(user) {
-        var canManage = Store.mode === "local" || Store.isOwnerEmail(user.email);
-        show("staffCard", canManage);
-        if (!canManage) return;
-        $("ownerEmail").textContent = Store.OWNER_EMAIL;
+      var permStarted = false;
+      function startPerm() {
+        if (permStarted) return;
+        permStarted = true;
+        Store.watch("access", function (raw) { access = raw || {}; renderPub(); }, function (e) { showMsg("pubErr", e.message, true); });
         Store.watch("staff", function (raw) { staff = raw || {}; renderStaff(); }, function (e) { showMsg("staffErr", e.message, true); });
+        // 新帳號預設可用的頁面（預設全勾，可先取消再按加入）
+        var box = $("newPages");
+        box.innerHTML = "";
+        box.appendChild(el("span", "hint", "可使用："));
+        PAGES.forEach(function (pg) {
+          var lab = el("label", "");
+          var cb = el("input");
+          cb.type = "checkbox"; cb.checked = true; cb.dataset.page = pg[0];
+          lab.appendChild(cb); lab.appendChild(document.createTextNode(" " + pg[1]));
+          box.appendChild(lab);
+        });
+      }
+      function setPermView(on) {
+        show("permView", on);
+        show("main", !on);
+        show("fatal", false);
+        window.scrollTo(0, 0);
+      }
+      $("permBtn").addEventListener("click", function () { setPermView($("permView").classList.contains("hidden")); });
+      $("permBack").addEventListener("click", function () { setPermView(false); });
+
+      function permWrite(path, value, errId) {
+        var u = {}; u[path] = value;
+        return Store.commit(u).catch(function (e) { showMsg(errId, e.message, true); throw e; });
+      }
+      function renderPub() {
+        var box = $("pubList");
+        box.innerHTML = "";
+        PAGES.forEach(function (pg) {
+          var row = el("div", "perm-row");
+          var lab = el("label", "");
+          var cb = el("input");
+          cb.type = "checkbox";
+          cb.checked = access[pg[0]] === true;
+          cb.addEventListener("change", function () {
+            if (cb.checked && !window.confirm("確定讓「" + pg[1] + "」不用登入就能使用嗎？\n任何拿到網址的人都能操作這一頁。")) { cb.checked = false; return; }
+            showMsg("pubErr", "");
+            permWrite("access/" + pg[0], cb.checked, "pubErr").catch(function () { cb.checked = !cb.checked; });
+          });
+          lab.appendChild(cb);
+          lab.appendChild(document.createTextNode(" " + pg[1] + "：" + (cb.checked ? "免登入" : "要登入")));
+          row.appendChild(lab);
+          box.appendChild(row);
+        });
+        var fixed = el("div", "perm-row");
+        fixed.appendChild(el("span", "hint", "民眾查詢頁：永遠免登入（只能一次查一個序號，看不到姓名）"));
+        box.appendChild(fixed);
       }
       function renderStaff() {
         var keys = Object.keys(staff).sort(function (a, b) { return (staff[a].at || 0) - (staff[b].at || 0); });
         $("staffCount").textContent = String(keys.length);
         var box = $("staffList");
         box.innerHTML = "";
-        if (!keys.length) { box.appendChild(el("p", "hint", "還沒有加入其他工作人員。")); return; }
+        // 最高管理員固定第一列，不能改
+        var ownerRow = el("div", "perm-row");
+        ownerRow.appendChild(el("span", "who", Store.OWNER_EMAIL));
+        ownerRow.appendChild(el("span", "owner-tag", "最高管理員・全部頁面＋權限設定（固定）"));
+        box.appendChild(ownerRow);
         keys.forEach(function (k) {
-          var row = el("div", "row");
-          row.style.cssText = "justify-content:space-between;border-top:1px dashed var(--border);padding:0.45rem 0";
-          row.appendChild(el("span", "", staff[k].email || k));
+          var item = staff[k];
+          var pages = item.pages || {};
+          var row = el("div", "perm-row");
+          row.appendChild(el("span", "who", item.email || k));
+          PAGES.forEach(function (pg) {
+            var lab = el("label", "");
+            var cb = el("input");
+            cb.type = "checkbox";
+            cb.checked = pages[pg[0]] === true;
+            cb.setAttribute("aria-label", (item.email || k) + " 可用" + pg[1]);
+            cb.addEventListener("change", function () {
+              showMsg("staffErr", "");
+              permWrite("staff/" + k + "/pages/" + pg[0], cb.checked, "staffErr").catch(function () { cb.checked = !cb.checked; });
+            });
+            lab.appendChild(cb); lab.appendChild(document.createTextNode(" " + pg[1]));
+            row.appendChild(lab);
+          });
           var right = el("span", "row");
           if (staffConfirm === k) {
             right.appendChild(el("span", "", "確定移除？"));
             var yes = el("button", "btn-red", "移除");
             yes.type = "button";
             yes.addEventListener("click", function () {
-              var u = {}; u["staff/" + k] = null;
               staffConfirm = null;
-              Store.commit(u).catch(function (e) { showMsg("staffErr", e.message, true); });
+              permWrite("staff/" + k, null, "staffErr");
             });
             var no = el("button", "btn-line", "取消");
             no.type = "button";
@@ -433,16 +541,18 @@
           row.appendChild(right);
           box.appendChild(row);
         });
+        if (!keys.length) box.appendChild(el("p", "hint", "還沒有加入其他 Google 帳號。"));
       }
       $("staffAddBtn").addEventListener("click", function () {
         var email = $("staffInput").value.trim().toLowerCase();
         showMsg("staffErr", "");
         if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { showMsg("staffErr", "Email 格式不對", true); return; }
-        if (Store.isOwnerEmail(email)) { showMsg("staffErr", "這是最高管理員，不用加", true); return; }
+        if (Store.isOwnerEmail(email)) { showMsg("staffErr", "這是最高管理員，本來就有全部權限", true); return; }
         var key = Store.emailKey(email);
-        if (staff[key]) { showMsg("staffErr", "已經在名單裡了", true); return; }
-        var u = {}; u["staff/" + key] = { email: email, at: Date.now() };
-        Store.commit(u).then(function () { $("staffInput").value = ""; }).catch(function (e) { showMsg("staffErr", e.message, true); });
+        if (staff[key]) { showMsg("staffErr", "已經在名單裡了，直接在下面勾選權限即可", true); return; }
+        var pages = {};
+        $("newPages").querySelectorAll("input[type=checkbox]").forEach(function (cb) { pages[cb.dataset.page] = cb.checked; });
+        permWrite("staff/" + key, { email: email, at: Date.now(), pages: pages }, "staffErr").then(function () { $("staffInput").value = ""; });
       });
       $("staffInput").addEventListener("keydown", function (ev) { if (ev.key === "Enter") $("staffAddBtn").click(); });
 

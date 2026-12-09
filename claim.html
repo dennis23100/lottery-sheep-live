@@ -137,17 +137,27 @@
       var draws = [];
       var filter = "all";
       var me = "";
+      var currentUser = null;
       var confirmUndo = null; // 正在確認「取消兌獎」的那一筆 id
 
       // ---------- 登入 ----------
       var started = false;
       Store.onAuth(function (user) {
+        currentUser = user;
         show("loginCard", !user);
         show("main", !!user);
         show("userBox", !!user && Store.mode === "firebase");
-        if (!user) return;
-        me = user.email || "";
-        $("userEmail").textContent = me;
+        if (!user) {
+          // 登入了但沒有兌獎頁權限：顯示原因，按按鈕可以換 Google 帳號
+          var why = Store.deniedMessage ? Store.deniedMessage() : "";
+          $("loginErr").textContent = why;
+          show("loginErr", !!why);
+          return;
+        }
+        // 免登入模式：核對人員記成「免登入」，右上的按鈕變成「登入」
+        me = user.public ? "免登入" : (user.email || "");
+        $("userEmail").textContent = user.public ? "免登入模式" : me;
+        $("logoutBtn").textContent = user.public ? "登入" : "登出";
         if (started) return;
         started = true;
         Store.watch(R + "/draws", function (raw) {
@@ -167,7 +177,13 @@
           show("loginErr", true);
         }).then(function () { $("loginBtn").disabled = false; });
       });
-      $("logoutBtn").addEventListener("click", function () { Store.signOut().then(function () { location.reload(); }); });
+      $("logoutBtn").addEventListener("click", function () {
+        if (currentUser && currentUser.public) {
+          Store.signIn().then(function () { location.reload(); }, function (e) { $("fatal").textContent = e.message; show("fatal", true); });
+          return;
+        }
+        Store.signOut().then(function () { location.reload(); });
+      });
 
       // ---------- 兌獎 / 取消兌獎 ----------
       function setClaim(d, on) {

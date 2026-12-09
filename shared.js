@@ -14,7 +14,8 @@
  *   rooms/{room}/draws/{id}        中獎紀錄 {name, number, prize, batch, time, seq, claimed?: {at, by}}
  *   rooms/{room}/command           設定頁遙控指令 {id, type: "draw", at}
  *   public/{room}/{序號}           給民眾查詢用 {prize, time, claimedAt?}；不放姓名，而且規則只允許「一次查一個序號」
- *   staff/{emailKey}               工作人員白名單 {email, at}；只有最高管理員能看、能改
+ *   staff/{emailKey}               工作人員白名單 {email, at, pages: {index, control, claim}}；只有最高管理員能改，本人只能讀自己那筆
+ *   access/{index|control|claim}   true = 這一頁不用登入也能用（最高管理員在設定頁 🔧 權限設定開關）
  *
  * 登入方式（照「賴義鍠議員網站」後台的做法）：用 Google 帳號登入 + Email 白名單。
  *   最高管理員的 Gmail 寫死在 OWNER_EMAIL 和 database.rules.json，不用另外設定；
@@ -33,6 +34,21 @@
   // Firebase 路徑不能有「.」，所以白名單的 key 用小寫 Email 把「.」換成「,」（規則裡用同樣的算法比對）
   function emailKey(email) { return String(email || "").trim().toLowerCase().replace(/\./g, ","); }
   function isOwnerEmail(email) { return String(email || "").trim().toLowerCase() === OWNER_EMAIL; }
+
+  // ---------- 分頁權限 ----------
+  // 依檔名判斷目前是哪一頁；權限設定裡的 index／control／claim 就是這三頁
+  var PAGE_NAMES = { index: "抽獎頁", control: "設定頁", claim: "兌獎核對頁" };
+  function currentPage() {
+    var f = (window.location.pathname.split("/").pop() || "").toLowerCase();
+    if (f === "control.html") return "control";
+    if (f === "claim.html") return "claim";
+    if (f === "check.html") return "check";
+    return "index";
+  }
+  var page = currentPage();
+  // 免登入模式的「使用者」：沒有 Email，資料庫規則靠 access/{page} 放行
+  var PUBLIC_USER = { uid: "public", email: "", public: true };
+  var deniedMsg = ""; // 最近一次「登入了但沒權限」的原因，給頁面顯示在登入框
 
   // ---------- 房間 ----------
   // 從網址取房間代號；只留英數、底線、連字號（Firebase 路徑不能有 . # $ [ ]）
@@ -111,7 +127,7 @@
     return {
       init: function () { return Promise.resolve(); },
       // 本機模式不用登入，直接當作已登入
-      onAuth: function (cb) { setTimeout(function () { cb({ uid: "local", email: "本機測試模式" }); }, 0); },
+      onAuth: function (cb) { setTimeout(function () { cb({ uid: "local", email: "本機測試模式", owner: true }); }, 0); },
       signIn: function () { return Promise.resolve(); },
       signOut: function () { return Promise.resolve(); },
       watch: function (path, cb) {
@@ -184,10 +200,35 @@
       return err;
     }
 
-    return {
+    var api = {
       init: init,
+      // 登入狀態改變時判斷「這個人能不能用這一頁」：
+      //   最高管理員 → 可以；白名單且勾了這一頁 → 可以；
+      //   其他情況：這一頁設成免登入 → 用免登入身分；否則回傳 null（頁面顯示登入框＋原因）
       onAuth: function (cb) {
-        init().then(function () { fb.authMod.onAuthStateChanged(fb.auth, function (u) { cb(u ? { uid: u.uid, email: u.email } : null); }); });
+        var accessReq = api.getPublic("access").catch(function () { return null; });
+        Promise.all([init(), accessReq]).then(function (r) {
+          var access = r[1] || {};
+          var isPublic = access[page] === true;
+          fb.authMod.onAuthStateChanged(fb.auth, function (u) {
+            deniedMsg = "";
+            if (!u) { cb(isPublic ? PUBLIC_USER : null); return; }
+            var user = { uid: u.uid, email: u.email };
+            function deny(text) {
+              deniedMsg = text;
+              cb(isPublic ? PUBLIC_USER : null);
+            }
+            if (!u.emailVerified) { deny("這個 Google 帳號的 Email 還沒驗證"); return; }
+            if (isOwnerEmail(u.email)) { user.owner = true; cb(user); return; }
+            fb.dbMod.get(fb.dbMod.ref(fb.db, "staff/" + emailKey(u.email))).then(function (snap) {
+              var v = snap.val();
+              if (v && v.pages && v.pages[page] === true) cb(user);
+              else deny("這個 Google 帳號（" + u.email + "）" + (v ? "沒有「" + PAGE_NAMES[page] + "」的權限" : "不在工作人員名單") + "，請最高管理員到設定頁的 🔧 權限設定開啟");
+            }, function () {
+              deny("這個 Google 帳號（" + u.email + "）不在工作人員名單，請最高管理員到設定頁的 🔧 權限設定加入");
+            });
+          });
+        });
       },
       // Google 登入（彈出視窗）；select_account 讓共用電腦每次都能選帳號
       signIn: function () {
@@ -232,6 +273,7 @@
       // Firebase 的 push key 依時間排序，當中獎紀錄 id 剛好
       newId: function () { return fb ? fb.dbMod.push(fb.dbMod.ref(fb.db, R + "/draws")).key : Date.now().toString(36); }
     };
+    return api;
   }
 
   var backend = mode === "firebase" ? createFirebaseBackend() : createLocalBackend();
@@ -283,6 +325,9 @@
     OWNER_EMAIL: OWNER_EMAIL,
     emailKey: emailKey,
     isOwnerEmail: isOwnerEmail,
+    page: page,
+    PAGE_NAMES: PAGE_NAMES,
+    deniedMessage: function () { return deniedMsg; },
     watch: backend.watch,
     get: backend.get,
     getPublic: backend.getPublic,
