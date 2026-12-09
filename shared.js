@@ -14,6 +14,11 @@
  *   rooms/{room}/draws/{id}        中獎紀錄 {name, number, prize, batch, time, seq, claimed?: {at, by}}
  *   rooms/{room}/command           設定頁遙控指令 {id, type: "draw", at}
  *   public/{room}/{序號}           給民眾查詢用 {prize, time, claimedAt?}；不放姓名，而且規則只允許「一次查一個序號」
+ *   staff/{emailKey}               工作人員白名單 {email, at}；只有最高管理員能看、能改
+ *
+ * 登入方式（照「賴義鍠議員網站」後台的做法）：用 Google 帳號登入 + Email 白名單。
+ *   最高管理員的 Gmail 寫死在 OWNER_EMAIL 和 database.rules.json，不用另外設定；
+ *   其他工作人員由最高管理員在設定頁「工作人員名單」加入他們的 Gmail。
  *
  * 用一般 <script>（不是 ES module）+ 動態 import 載入 Firebase，
  * 這樣本機測試模式雙擊檔案（file://）也能跑。
@@ -23,6 +28,11 @@
 
   var FIREBASE_VERSION = "12.6.0";
   var LOCAL_KEY = "lottery-sheep-localdb";
+  // 最高管理員（對應議員網站 js/firebase-client.js 的 OWNER_EMAIL）；要換人時這裡和 database.rules.json 一起改
+  var OWNER_EMAIL = "odenniso921334556@gmail.com";
+  // Firebase 路徑不能有「.」，所以白名單的 key 用小寫 Email 把「.」換成「,」（規則裡用同樣的算法比對）
+  function emailKey(email) { return String(email || "").trim().toLowerCase().replace(/\./g, ","); }
+  function isOwnerEmail(email) { return String(email || "").trim().toLowerCase() === OWNER_EMAIL; }
 
   // ---------- 房間 ----------
   // 從網址取房間代號；只留英數、底線、連字號（Firebase 路徑不能有 . # $ [ ]）
@@ -129,7 +139,7 @@
   }
 
   // =====================================================================
-  // Firebase 模式（Realtime Database + Email/密碼登入）
+  // Firebase 模式（Realtime Database + Google 帳號登入）
   // =====================================================================
   function createFirebaseBackend() {
     var fb = null; // 載入後的 SDK 函式與實例
@@ -157,12 +167,15 @@
     function translateError(e) {
       var code = (e && e.code) || "";
       var map = {
-        "auth/invalid-credential": "帳號或密碼錯誤",
-        "auth/invalid-email": "Email 格式不對",
+        "auth/popup-closed-by-user": "登入視窗被關掉了，請再按一次",
+        "auth/cancelled-popup-request": "登入視窗被關掉了，請再按一次",
+        "auth/popup-blocked": "瀏覽器擋住了 Google 登入視窗，請允許這個網站開彈出視窗",
+        "auth/unauthorized-domain": "這個網址還沒加進 Firebase 的「授權網域」",
+        "auth/operation-not-allowed": "Firebase 還沒啟用 Google 登入方式",
         "auth/user-disabled": "這個帳號已被停用",
         "auth/too-many-requests": "嘗試太多次，請稍後再試",
         "auth/network-request-failed": "網路連線失敗",
-        "PERMISSION_DENIED": "沒有權限：這個帳號還沒加入管理員（admins）"
+        "PERMISSION_DENIED": "沒有權限：這個 Google 帳號不在工作人員名單，請最高管理員在設定頁加入"
       };
       var msg = map[code] || (String(e && e.message || e).indexOf("permission_denied") >= 0 ? map.PERMISSION_DENIED : "");
       var err = new Error(msg || ("Firebase 錯誤：" + (e && e.message || e)));
@@ -175,9 +188,12 @@
       onAuth: function (cb) {
         init().then(function () { fb.authMod.onAuthStateChanged(fb.auth, function (u) { cb(u ? { uid: u.uid, email: u.email } : null); }); });
       },
-      signIn: function (email, password) {
+      // Google 登入（彈出視窗）；select_account 讓共用電腦每次都能選帳號
+      signIn: function () {
         return init().then(function () {
-          return fb.authMod.signInWithEmailAndPassword(fb.auth, email, password);
+          var provider = new fb.authMod.GoogleAuthProvider();
+          provider.setCustomParameters({ prompt: "select_account" });
+          return fb.authMod.signInWithPopup(fb.auth, provider);
         }).catch(function (e) { throw translateError(e); });
       },
       signOut: function () { return init().then(function () { return fb.authMod.signOut(fb.auth); }); },
@@ -252,6 +268,9 @@
     onAuth: backend.onAuth,
     signIn: backend.signIn,
     signOut: backend.signOut,
+    OWNER_EMAIL: OWNER_EMAIL,
+    emailKey: emailKey,
+    isOwnerEmail: isOwnerEmail,
     watch: backend.watch,
     get: backend.get,
     commit: backend.commit,

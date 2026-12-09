@@ -131,9 +131,8 @@
       <section class="card login hidden" id="loginCard" aria-labelledby="loginTitle">
         <h2 class="font-display" id="loginTitle">工作人員登入</h2>
         <form id="loginForm">
-          <input type="email" class="field" id="loginEmail" placeholder="Email" autocomplete="username" aria-label="Email" required />
-          <input type="password" class="field" id="loginPw" placeholder="密碼" autocomplete="current-password" aria-label="密碼" required />
-          <button type="submit" class="big-btn" id="loginBtn" style="margin-top:0.9rem">登入</button>
+          <p class="hint" style="margin:0">用工作人員名單裡的 Google 帳號登入。</p>
+          <button type="submit" class="big-btn" id="loginBtn" style="margin-top:0.9rem">用 Google 登入</button>
           <p class="err hidden" id="loginErr" role="alert"></p>
         </form>
         <p class="hint">帳號在 Firebase 主控台建立（見「Firebase設定說明.md」）。登入一次之後這支手機會記住。</p>
@@ -250,6 +249,18 @@
           </div>
         </section>
 
+        <!-- 工作人員名單（白名單）：只有最高管理員看得到、改得動；做法對應議員網站後台「08 團隊協作白名單」 -->
+        <section class="card hidden" id="staffCard" aria-labelledby="staffTitle">
+          <h2 class="font-display" id="staffTitle">工作人員名單 <small>共 <span id="staffCount">0</span> 人</small></h2>
+          <p class="hint" style="margin:0">加進來的 Gmail 就能用 Google 登入抽獎頁、設定頁、兌獎核對頁。最高管理員 <b id="ownerEmail"></b> 不用加，永遠有權限；這個區塊也只有最高管理員看得到。</p>
+          <div class="row" style="margin-top:0.6rem">
+            <input id="staffInput" type="email" class="field grow" placeholder="工作人員 Gmail（例如 helper@gmail.com）" aria-label="工作人員 Gmail" style="margin-top:0" />
+            <button type="button" id="staffAddBtn" class="btn-red">加入</button>
+          </div>
+          <p class="err hidden" id="staffErr" role="alert"></p>
+          <div id="staffList" style="margin-top:0.6rem"></div>
+        </section>
+
         <!-- 整體重置 -->
         <section class="card danger" aria-labelledby="resetTitle">
           <h2 class="font-display" id="resetTitle">整體重置</h2>
@@ -334,7 +345,7 @@
         ev.preventDefault();
         $("loginBtn").disabled = true;
         show("loginErr", false);
-        Store.signIn($("loginEmail").value.trim(), $("loginPw").value).catch(function (e) {
+        Store.signIn().catch(function (e) {
           $("loginErr").textContent = e.message;
           show("loginErr", true);
         }).then(function () { $("loginBtn").disabled = false; });
@@ -346,9 +357,10 @@
       function startWatching(user) {
         if (started) return;
         started = true;
-        // 第一次讀取就沒權限：多半是這個帳號還沒加進 admins，把 UID 顯示出來方便設定
+        startStaff(user);
+        // 第一次讀取就沒權限：多半是這個 Google 帳號還不在工作人員名單，顯示目前登入的 Email 方便換帳號
         function onErr(e) {
-          showMsg("fatal", e.message + (user.uid !== "local" ? "（此帳號 UID：" + user.uid + "）" : ""), true);
+          showMsg("fatal", e.message + (user.uid !== "local" ? "（目前登入：" + (user.email || "") + "，可按右上「登出」換帳號）" : ""), true);
         }
         Store.watch(R + "/settings", function (raw) {
           settings = raw ? Store.normalizeSettings(raw) : null;
@@ -377,6 +389,62 @@
           renderWinners(); renderRoster(); renderStage();
         }, onErr);
       }
+
+      // ---------- 工作人員名單（只有最高管理員；本機測試模式也顯示，方便試用） ----------
+      var staff = {};
+      var staffConfirm = null; // 正在確認移除的 key
+      function startStaff(user) {
+        var canManage = Store.mode === "local" || Store.isOwnerEmail(user.email);
+        show("staffCard", canManage);
+        if (!canManage) return;
+        $("ownerEmail").textContent = Store.OWNER_EMAIL;
+        Store.watch("staff", function (raw) { staff = raw || {}; renderStaff(); }, function (e) { showMsg("staffErr", e.message, true); });
+      }
+      function renderStaff() {
+        var keys = Object.keys(staff).sort(function (a, b) { return (staff[a].at || 0) - (staff[b].at || 0); });
+        $("staffCount").textContent = String(keys.length);
+        var box = $("staffList");
+        box.innerHTML = "";
+        if (!keys.length) { box.appendChild(el("p", "hint", "還沒有加入其他工作人員。")); return; }
+        keys.forEach(function (k) {
+          var row = el("div", "row");
+          row.style.cssText = "justify-content:space-between;border-top:1px dashed var(--border);padding:0.45rem 0";
+          row.appendChild(el("span", "", staff[k].email || k));
+          var right = el("span", "row");
+          if (staffConfirm === k) {
+            right.appendChild(el("span", "", "確定移除？"));
+            var yes = el("button", "btn-red", "移除");
+            yes.type = "button";
+            yes.addEventListener("click", function () {
+              var u = {}; u["staff/" + k] = null;
+              staffConfirm = null;
+              Store.commit(u).catch(function (e) { showMsg("staffErr", e.message, true); });
+            });
+            var no = el("button", "btn-line", "取消");
+            no.type = "button";
+            no.addEventListener("click", function () { staffConfirm = null; renderStaff(); });
+            right.appendChild(yes); right.appendChild(no);
+          } else {
+            var del = el("button", "btn-line red", "移除");
+            del.type = "button";
+            del.addEventListener("click", function () { staffConfirm = k; renderStaff(); });
+            right.appendChild(del);
+          }
+          row.appendChild(right);
+          box.appendChild(row);
+        });
+      }
+      $("staffAddBtn").addEventListener("click", function () {
+        var email = $("staffInput").value.trim().toLowerCase();
+        showMsg("staffErr", "");
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { showMsg("staffErr", "Email 格式不對", true); return; }
+        if (Store.isOwnerEmail(email)) { showMsg("staffErr", "這是最高管理員，不用加", true); return; }
+        var key = Store.emailKey(email);
+        if (staff[key]) { showMsg("staffErr", "已經在名單裡了", true); return; }
+        var u = {}; u["staff/" + key] = { email: email, at: Date.now() };
+        Store.commit(u).then(function () { $("staffInput").value = ""; }).catch(function (e) { showMsg("staffErr", e.message, true); });
+      });
+      $("staffInput").addEventListener("keydown", function (ev) { if (ev.key === "Enter") $("staffAddBtn").click(); });
 
       // ---------- 獎項設定 ----------
       function readCount() { return Math.floor(Number($("countInput").value)); }

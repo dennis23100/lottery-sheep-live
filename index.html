@@ -413,10 +413,8 @@
     <div class="login-root hidden" id="loginRoot" role="dialog" aria-label="工作人員登入">
       <form class="login" id="loginForm">
         <h2 class="font-display">工作人員登入</h2>
-        <p>抽獎頁要寫入中獎紀錄，所以需要登入。這台電腦登入一次之後會記住。</p>
-        <input type="email" id="loginEmail" placeholder="Email" autocomplete="username" aria-label="Email" required />
-        <input type="password" id="loginPw" placeholder="密碼" autocomplete="current-password" aria-label="密碼" required />
-        <button type="submit" id="loginBtn">登入</button>
+        <p>用工作人員名單裡的 Google 帳號登入。這台電腦登入一次之後會記住。</p>
+        <button type="submit" id="loginBtn">用 Google 登入</button>
         <p class="err hidden" id="loginErr" role="alert"></p>
       </form>
     </div>
@@ -884,6 +882,12 @@
       var started = false;
       var lastCommandId = null;
       function onWatchError(e) {
+        // 登入的 Google 帳號不在白名單：抽獎頁沒有登出鈕，所以自動登出、重新顯示登入框讓人換帳號
+        if (Store.mode === "firebase" && /沒有權限/.test(e.message)) {
+          try { sessionStorage.setItem("lottery-sheep-denied", e.message + (currentEmail ? "（剛才登入：" + currentEmail + "）" : "")); } catch (x) {}
+          Store.signOut().then(function () { location.reload(); });
+          return;
+        }
         toast(e.message, true);
         $("conn").textContent = "連線失敗";
       }
@@ -933,6 +937,7 @@
       }
 
       // ---------- 登入 ----------
+      var currentEmail = "";
       $("conn").textContent = Store.mode === "firebase" ? "雲端連線" : "本機測試模式";
       $("conn").classList.toggle("local", Store.mode !== "firebase");
       Store.onAuth(function (user) {
@@ -940,6 +945,7 @@
           $("loginRoot").classList.remove("hidden");
           return;
         }
+        currentEmail = user.email || "";
         $("loginRoot").classList.add("hidden");
         startWatching();
       });
@@ -947,11 +953,15 @@
         ev.preventDefault();
         $("loginBtn").disabled = true;
         $("loginErr").classList.add("hidden");
-        Store.signIn($("loginEmail").value.trim(), $("loginPw").value).catch(function (e) {
+        Store.signIn().catch(function (e) {
           $("loginErr").textContent = e.message;
           $("loginErr").classList.remove("hidden");
         }).then(function () { $("loginBtn").disabled = false; });
       });
+      // 上一次登入的帳號沒權限而被登出時，把原因顯示在登入框
+      var deniedMsg = null;
+      try { deniedMsg = sessionStorage.getItem("lottery-sheep-denied"); sessionStorage.removeItem("lottery-sheep-denied"); } catch (e) {}
+      if (deniedMsg) { $("loginErr").textContent = deniedMsg; $("loginErr").classList.remove("hidden"); }
 
       // ---------- 按鈕與鍵盤 ----------
       $("drawBtn").addEventListener("click", startDraw);

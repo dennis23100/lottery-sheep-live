@@ -7,38 +7,35 @@
 
 | 頁面 | 給誰用 | 要不要登入 |
 |---|---|---|
-| `index.html?room=活動代號` | 投影用的抽獎畫面 | 要（工作人員帳號） |
-| `control.html?room=活動代號` | 工作人員：獎項、遙控、名單、匯出、QR、重置 | 要（工作人員帳號） |
-| `claim.html?room=活動代號` | 兌獎處：輸入序號核對，按「確認兌獎」打勾 | 要（工作人員帳號） |
+| `index.html?room=活動代號` | 投影用的抽獎畫面 | 要（工作人員 Google 帳號） |
+| `control.html?room=活動代號` | 工作人員：獎項、遙控、名單、匯出、QR、重置 | 要（工作人員 Google 帳號） |
+| `claim.html?room=活動代號` | 兌獎處：輸入序號核對，按「確認兌獎」打勾 | 要（工作人員 Google 帳號） |
 | `check.html?room=活動代號` | 民眾掃 QR Code 查序號（會顯示是否已兌獎） | 不用 |
 
 `room` 是活動代號，同一場活動的頁面要用同一個，只能用英文、數字、`-`、`_`。
 
 資料夾裡的 `範例名單-100筆.xlsx` 是假資料（100 張券、78 人，部分人有多張券），可以在設定頁「上傳 Excel 檔案匯入」直接試。
 
-## 設定步驟（大約 15 分鐘）
+## 設定步驟（這個專案已完成 1、2、5、6，剩下打勾的）
 
-1. **建立專案**：到 <https://console.firebase.google.com/> →「新增專案」，名稱隨意，Google Analytics 可以關掉。
-2. **建立資料庫**：左側「建構 → Realtime Database」→「建立資料庫」→ 位置選 `asia-southeast1（新加坡）` → 選「以鎖定模式啟動」。
-   - 注意是 **Realtime Database**，不是 Firestore。
-3. **開啟登入功能**：左側「建構 → Authentication」→「開始使用」→「登入方式」分頁 → 啟用「電子郵件/密碼」。
-4. **建立工作人員帳號**：Authentication →「使用者」分頁 →「新增使用者」，輸入 Email 和密碼。
-   - 新增後複製那一列的「使用者 UID」。
-5. **把這個帳號設成管理員**：Realtime Database →「資料」分頁，在最上層加一筆：
-   - 名稱 `admins`，底下再加一筆：名稱填剛剛的 UID，值填 `true`（布林值）。
-   - 要多個工作人員帳號，就在 `admins` 底下多加幾筆 UID。
-   - 忘了這步的話，登入後會看到「沒有權限」，畫面上也會顯示該帳號的 UID，照著補上即可。
-6. **貼上安全規則**：Realtime Database →「規則」分頁 → 把 [database.rules.json](database.rules.json) 的內容整個貼上 →「發布」。
-7. **把設定貼進程式**：左上齒輪「專案設定」→「一般」→ 最下面「你的應用程式」→ 點 `</>`（網頁）新增應用程式 → 複製 `firebaseConfig = { ... }` 大括號裡的內容，貼進 [firebase-config.js](firebase-config.js)（取代 `null`，格式檔案裡有範例）。
-   - 確認裡面有 `databaseURL` 這一行；沒有的話，到 Realtime Database 頁面上方複製網址自己補上。
-8. **放上網站**：把整個 `連動版` 資料夾部署到 Vercel（跟你原本的 byyoung184179 一樣的方式）或 Firebase Hosting。
+登入方式照「賴義鍠議員網站」後台：**用 Google 帳號登入 + Email 白名單，不用設密碼**。
+最高管理員是 `odenniso921334556@gmail.com`（寫在 `shared.js` 的 `OWNER_EMAIL` 和 `database.rules.json`，要換人兩處一起改）。
+
+1. ~~建立專案~~：已建 `lottery-sheep-live`。
+2. ~~建立資料庫~~：Realtime Database（新加坡）已建。
+3. ☐ **啟用 Google 登入**：左側「建構 → Authentication」→「登入方式」分頁 →「新增供應商」→ 選 **Google** → 啟用，「專案支援電子郵件」選你的 Gmail → 儲存。
+4. ☐ **授權網域**：Authentication →「設定」→「授權網域」→「新增網域」→ 填 `dennis23100.github.io`。
+5. ~~網頁設定~~：已填進 [firebase-config.js](firebase-config.js)。
+6. ~~放上網站~~：GitHub Pages `https://dennis23100.github.io/lottery-sheep-live/`。
+7. ☐ **貼上安全規則**：Realtime Database →「規則」分頁 → 把 [database.rules.json](database.rules.json) 的內容整個貼上 →「發布」。
+8. ☐ **加工作人員**：最高管理員用 Google 登入設定頁，捲到最下面「工作人員名單」輸入其他人的 Gmail →「加入」。不用再進 Firebase 後台。
+   - 不在名單上的人登入後會看到「沒有權限：這個 Google 帳號不在工作人員名單」，什麼都讀不到也改不了。
    - Firebase 模式**不能用雙擊檔案開**（`file://`），一定要用網址開。
-9. **授權網域**：Authentication →「設定」→「授權網域」→ 加入你的網站網域（例如 `xxx.vercel.app`）。`localhost` 預設已經在裡面。
 
 ## 活動當天的用法
 
-1. 投影電腦開 `https://你的網址/index.html?room=2026`，登入，按「全螢幕」。**先點一下畫面**（瀏覽器規定頁面被點過才能自己出聲，遙控抽獎才有音效）。
-2. 工作人員手機開 `https://你的網址/control.html?room=2026`，登入。
+1. 投影電腦開 `https://dennis23100.github.io/lottery-sheep-live/index.html?room=2026`，登入，按「全螢幕」。**先點一下畫面**（瀏覽器規定頁面被點過才能自己出聲，遙控抽獎才有音效）。
+2. 工作人員手機開 `https://dennis23100.github.io/lottery-sheep-live/control.html?room=2026`，登入。
 3. 在設定頁匯入名單（Excel 或貼上）。
 4. 每一輪：填「抽獎名稱」和「抽取人數」→「確認並同步」→ 按「遙控：開始抽獎」（或在投影電腦按「開始抽獎」、空白鍵）。
 5. 設定頁的 QR Code 可以投影或印出來給民眾掃。
@@ -48,7 +45,9 @@
 ## 安全設計（為什麼這樣做）
 
 - 民眾查詢頁只能讀 `public/{room}/{序號}`，**一次一個序號**，不能列出全部；而且這裡只存「獎項名稱與時間」，**不存姓名**。
-- 名單、中獎紀錄（含姓名）在 `rooms/{room}`，只有 `admins` 裡的帳號能讀寫。
+- 名單、中獎紀錄（含姓名）在 `rooms/{room}`，只有最高管理員和 `staff` 白名單裡的 Google 帳號（且 Email 已驗證）能讀寫。
+- 白名單 `staff` 只有最高管理員能讀寫，所以工作人員不能自己把別人加進來。
+- 沒有任何密碼存在程式或 GitHub 上。
 - `firebase-config.js` 裡的 apiKey 是 Firebase 設計上會公開在網頁裡的專案識別碼，不是密碼；保護靠的是上面的規則和登入。
 - 已知限制：序號只有 30001～99999，有心人可以一個一個試出「哪些序號中獎」（看不到姓名）。如果在意，之後可以改成更長的序號。
 

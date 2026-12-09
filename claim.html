@@ -108,9 +108,8 @@
 
     <form class="login hidden" id="loginCard">
       <h2 class="font-display">工作人員登入</h2>
-      <input type="email" class="field" id="loginEmail" placeholder="Email" autocomplete="username" aria-label="Email" required />
-      <input type="password" class="field" id="loginPw" placeholder="密碼" autocomplete="current-password" aria-label="密碼" required />
-      <button type="submit" class="big-btn" id="loginBtn">登入</button>
+      <p style="margin:0 0 0.6rem">用工作人員名單裡的 Google 帳號登入。</p>
+      <button type="submit" class="big-btn" id="loginBtn">用 Google 登入</button>
       <p class="err hidden" id="loginErr" role="alert"></p>
     </form>
 
@@ -155,7 +154,7 @@
           draws = Store.drawsToList(raw);
           render();
         }, function (e) {
-          $("fatal").textContent = e.message + (user.uid !== "local" ? "（此帳號 UID：" + user.uid + "）" : "");
+          $("fatal").textContent = e.message + (user.uid !== "local" ? "（目前登入：" + (user.email || "") + "，可按上方「登出」換帳號）" : "");
           show("fatal", true);
         });
       });
@@ -163,7 +162,7 @@
         ev.preventDefault();
         $("loginBtn").disabled = true;
         show("loginErr", false);
-        Store.signIn($("loginEmail").value.trim(), $("loginPw").value).catch(function (e) {
+        Store.signIn().catch(function (e) {
           $("loginErr").textContent = e.message;
           show("loginErr", true);
         }).then(function () { $("loginBtn").disabled = false; });
