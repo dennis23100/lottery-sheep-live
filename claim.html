@@ -161,7 +161,8 @@
         if (started) return;
         started = true;
         Store.watch(R + "/draws", function (raw) {
-          draws = Store.drawsToList(raw);
+          // 設定頁「取消資格」的得主不能兌獎，兌獎頁不列出
+          draws = Store.drawsToList(raw).filter(function (d) { return d.status !== "cancelled"; });
           render();
         }, function (e) {
           $("fatal").textContent = e.message + (user.uid !== "local" ? "（目前登入：" + (user.email || "") + "，可按上方「登出」換帳號）" : "");
@@ -248,7 +249,7 @@
         li.appendChild(el("span", "num", d.number));
         var who = el("span", "who");
         who.appendChild(el("span", "name", d.name));
-        who.appendChild(el("span", "when", d.claimed ? "兌獎 " + hm(d.claimed.at) + (d.claimed.by ? "・" + d.claimed.by : "") : "抽出 " + hm(d.time)));
+        who.appendChild(el("span", "when", (d.claimed ? "兌獎 " + hm(d.claimed.at) + (d.claimed.by ? "・" + d.claimed.by : "") : "抽出 " + hm(d.time)) + (d.status === "kept" ? "・未到場保留" : "")));
         li.appendChild(who);
         var act = el("span", "act");
         if (!d.claimed) {

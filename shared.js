@@ -138,6 +138,7 @@
       },
       get: function (path) { return Promise.resolve(clone(getAt(loadTree(), path))); },
       getPublic: function (path) { return Promise.resolve(clone(getAt(loadTree(), path))); },
+      onConnection: function (cb) { setTimeout(function () { cb(navigator.onLine !== false); }, 0); },
       // 一次寫入多個路徑（對應 Firebase 的 update(ref(db), {...})）
       commit: function (updates) {
         var tree = loadTree();
@@ -240,6 +241,12 @@
       },
       signOut: function () { return init().then(function () { return fb.authMod.signOut(fb.auth); }); },
       // 監聽某路徑；onError 收到沒權限等錯誤（Firebase 出錯後會自動取消監聽）
+      // 連線狀態：Firebase 的 .info/connected（斷網時變 false），給抽獎頁顯示「離線中」
+      onConnection: function (cb) {
+        init().then(function () {
+          fb.dbMod.onValue(fb.dbMod.ref(fb.db, ".info/connected"), function (snap) { cb(snap.val() === true); });
+        });
+      },
       watch: function (path, cb, onError) {
         init().then(function () {
           fb.dbMod.onValue(fb.dbMod.ref(fb.db, path), function (snap) { cb(snap.val()); }, function (e) {
@@ -279,7 +286,13 @@
   var backend = mode === "firebase" ? createFirebaseBackend() : createLocalBackend();
 
   // ---------- 共用的小工具 ----------
-  var DEFAULT_SETTINGS = { prize: "幸運獎", count: 1, version: 0, updatedAt: 0 };
+  var DEFAULT_SETTINGS = { prize: "幸運獎", count: 1, version: 0, updatedAt: 0, tier: "normal", prizeId: "", unique: "ticket" };
+  // 特效等級（使用者建議）：一般獎＝喜氣、加碼獎＝驚喜、大獎＝震撼
+  var TIERS = {
+    normal: { label: "一般獎｜喜氣模式", short: "喜氣" },
+    bonus: { label: "加碼獎｜驚喜模式", short: "驚喜" },
+    grand: { label: "大獎｜震撼模式", short: "震撼" }
+  };
 
   function normalizeSettings(s) {
     s = s || {};
@@ -288,8 +301,34 @@
       prize: String(s.prize || "").trim().slice(0, 30) || DEFAULT_SETTINGS.prize,
       count: count >= 1 && count <= 999 ? count : 1,
       version: Number(s.version) || 0,
-      updatedAt: Number(s.updatedAt) || 0
+      updatedAt: Number(s.updatedAt) || 0,
+      tier: TIERS[s.tier] ? s.tier : "normal",
+      prizeId: typeof s.prizeId === "string" ? s.prizeId : "",
+      // 重複中獎規則：ticket＝每張券各自可中（以序號判斷，原版做法）；person＝同一個姓名只能中一次
+      unique: s.unique === "person" ? "person" : "ticket"
     };
+  }
+  // 獎項清單 {id: {name, total, tier, order}} → 陣列，依 order 排
+  function prizesToList(obj) {
+    obj = obj || {};
+    return Object.keys(obj).map(function (id) {
+      var p = obj[id] || {};
+      return { id: id, name: String(p.name || ""), total: Math.max(0, Math.floor(Number(p.total) || 0)), tier: TIERS[p.tier] ? p.tier : "normal", order: Number(p.order) || 0 };
+    }).sort(function (a, b) { return a.order - b.order; });
+  }
+  // 還能被抽的名單（抽獎頁抽人、設定頁顯示剩餘人數共用，兩邊才會一致）
+  //   ticket：序號抽過就不再抽（原版做法）；person：同一個姓名抽過就整個人不再抽
+  //   取消資格的人也不會再被抽到（不然補抽可能又抽到同一個沒到場的人）
+  function eligiblePool(participants, draws, unique) {
+    var wonNum = {}, wonName = {};
+    draws.forEach(function (d) { wonNum[d.number] = true; wonName[d.name] = true; });
+    return participants.filter(function (p) {
+      return !wonNum[p.number] && !(unique === "person" && wonName[p.name]);
+    });
+  }
+  // 某獎項已用掉的名額：取消資格的不算（可以補抽）
+  function usedOf(prizeId, draws) {
+    return draws.filter(function (d) { return d.prizeId === prizeId && d.status !== "cancelled"; }).length;
   }
   // roster 物件 {序號: {name, at}} → 陣列，依加入順序
   function rosterToList(obj) {
@@ -304,7 +343,10 @@
     return Object.keys(obj).map(function (id) {
       var d = obj[id] || {};
       // claimed：兌獎核對頁打勾後寫入 {at, by}，沒有就是還沒兌獎
-      return { id: id, name: d.name || "", number: d.number || "", prize: d.prize || "", batch: d.batch || 0, time: d.time || 0, seq: d.seq || 0, claimed: d.claimed || null };
+      return { id: id, name: d.name || "", number: d.number || "", prize: d.prize || "", batch: d.batch || 0, time: d.time || 0, seq: d.seq || 0, claimed: d.claimed || null,
+        // prizeId/tier：抽出時對應的獎項清單項目與特效；status：kept＝未到場保留、cancelled＝取消資格
+        prizeId: d.prizeId || "", tier: d.tier || "normal", status: d.status || "",
+        redrawn: !!d.redrawn }; // 取消資格後已經補抽過（設定頁不再顯示補抽按鈕）
     }).sort(function (a, b) { return b.batch - a.batch || a.seq - b.seq; });
   }
   function isValidLotteryNumber(s) {
@@ -330,12 +372,17 @@
     deniedMessage: function () { return deniedMsg; },
     watch: backend.watch,
     get: backend.get,
+    onConnection: backend.onConnection,
     getPublic: backend.getPublic,
     commit: backend.commit,
     newId: backend.newId,
     DEFAULT_SETTINGS: DEFAULT_SETTINGS,
     normalizeSettings: normalizeSettings,
     rosterToList: rosterToList,
+    prizesToList: prizesToList,
+    usedOf: usedOf,
+    eligiblePool: eligiblePool,
+    TIERS: TIERS,
     drawsToList: drawsToList,
     isValidLotteryNumber: isValidLotteryNumber
   };

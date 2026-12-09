@@ -97,6 +97,18 @@
       .names { margin-top: 0.3rem; display: flex; flex-wrap: wrap; gap: 0.35rem; }
       .chip { border-radius: 999px; background: #fff3c4; border: 1px solid var(--border); padding: 0.1rem 0.6rem; font-size: 0.875rem; font-weight: 700; }
       .chip em { font-style: normal; color: var(--dim); margin-left: 0.3rem; }
+      select.field { cursor: pointer; }
+      button.chip { cursor: pointer; }
+      .chip.kept { background: #e0f2fe; border-color: #7dd3fc; }
+      .chip.cancelled { background: #f3f4f6; color: #9ca3af; text-decoration: line-through; }
+      .chip.sel { outline: 2px solid var(--accent); }
+      .win-actions { display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center; margin-top: 0.5rem; padding: 0.5rem; border-radius: 0.6rem; background: #fff8ea; border: 1px dashed var(--border); }
+      .pz-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; border-top: 1px dashed var(--border); padding: 0.5rem 0; }
+      .pz-row.current { background: #fff3c4; border-radius: 0.5rem; padding-left: 0.4rem; }
+      .pz-row .pz-n { flex: 1 1 9rem; margin-top: 0; }
+      .pz-row .pz-t { width: 4.5rem; margin-top: 0; }
+      .pz-row .pz-q { font-weight: 700; color: #7c2d12; min-width: 4.5rem; }
+      .pz-row .pz-ord { width: 2rem; padding: 0.3rem 0; }
       .empty { color: var(--dim); font-size: 0.9rem; margin: 0; }
       .qr-box { display: flex; gap: 1rem; align-items: center; flex-wrap: wrap; }
       #qr { background: #fff; padding: 0.6rem; border-radius: 0.5rem; border: 1px solid var(--border); line-height: 0; }
@@ -168,6 +180,23 @@
               <button type="button" data-n="10">10</button>
             </span>
           </div>
+          <div class="row" style="gap:0.75rem;margin-top:0.2rem">
+            <div class="grow">
+              <label class="lbl" for="tierSelect">特效等級</label>
+              <select id="tierSelect" class="field">
+                <option value="normal">一般獎｜喜氣模式（約 4 秒）</option>
+                <option value="bonus">加碼獎｜驚喜模式（約 6.5 秒，禮盒開啟）</option>
+                <option value="grand">大獎｜震撼模式（約 12 秒，倒數＋煙火金幣雨）</option>
+              </select>
+            </div>
+            <div class="grow">
+              <label class="lbl" for="uniqueSelect">重複中獎規則</label>
+              <select id="uniqueSelect" class="field">
+                <option value="ticket">每張券各自抽（一人多張券可能中多次）</option>
+                <option value="person">同一個人（同姓名）只能中一次</option>
+              </select>
+            </div>
+          </div>
           <p class="err hidden" id="formErr" role="alert"></p>
 
           <div class="two">
@@ -185,6 +214,51 @@
             <div class="stat"><div class="k">目前獎項</div><div class="v" id="nowPrize">—</div></div>
             <div class="stat"><div class="k">每次抽出</div><div class="v" id="nowCount">—</div></div>
             <div class="stat"><div class="k">剩餘 / 總人數</div><div class="v" id="nowRemain">—</div></div>
+          </div>
+          <div class="stats" style="margin-top:0.6rem">
+            <div class="stat"><div class="k">本獎項名額（剩 / 總）</div><div class="v" id="nowQuota">—</div></div>
+            <div class="stat"><div class="k">下一個獎項</div><div class="v" id="nextPrize">—</div></div>
+          </div>
+          <button type="button" class="btn-gold hidden" id="nextPrizeBtn" style="margin-top:0.6rem">切換到下一個獎項</button>
+          <p class="msg hidden" id="cmdMsg" role="status"></p>
+        </section>
+
+        <!-- 現場控制：音效、背景音樂（音樂在投影電腦播，這裡遙控） -->
+        <section class="card" aria-labelledby="liveTitle">
+          <h2 class="font-display" id="liveTitle">現場控制 <small id="musicNow"></small></h2>
+          <div class="row" style="gap:0.5rem">
+            <button type="button" class="btn-line" id="soundOnBtn">抽獎音效：開</button>
+            <button type="button" class="btn-line" id="soundOffBtn">抽獎音效：關</button>
+          </div>
+          <div class="row" style="gap:0.5rem;margin-top:0.6rem">
+            <span style="font-weight:700">背景音樂</span>
+            <button type="button" class="btn-line" data-music="prev" aria-label="上一首">⏮ 上一首</button>
+            <button type="button" class="btn-line" data-music="toggle" aria-label="播放或暫停">⏯ 播放／暫停</button>
+            <button type="button" class="btn-line" data-music="next" aria-label="下一首">⏭ 下一首</button>
+            <button type="button" class="btn-line" data-music="voldown" aria-label="音量小">🔉 小聲</button>
+            <button type="button" class="btn-line" data-music="volup" aria-label="音量大">🔊 大聲</button>
+          </div>
+          <p class="hint">音樂從投影電腦（抽獎頁）播出；歌曲清單在抽獎頁右下角 🎵。</p>
+        </section>
+
+        <!-- 獎項清單：事先排好每個獎項，抽完自動扣名額 -->
+        <section class="card" aria-labelledby="prizeListTitle">
+          <h2 class="font-display" id="prizeListTitle">獎項清單 <small>依順序抽，抽完自動扣名額</small></h2>
+          <p class="hint" style="margin:0">按「選用」會把這個獎項帶進上面的表單並同步到抽獎頁；取消資格的名額會空出來，可以補抽。</p>
+          <div id="prizeList" style="margin-top:0.5rem"></div>
+          <div class="sub">
+            <p class="sub-title">新增獎項</p>
+            <div class="row">
+              <input id="pzName" class="field grow" maxlength="30" placeholder="獎項名稱（例如：機車大獎）" aria-label="新獎項名稱" style="margin-top:0" />
+              <input id="pzTotal" class="field" style="width:5.5rem;margin-top:0" inputmode="numeric" placeholder="名額" aria-label="名額" />
+              <select id="pzTier" class="field" style="width:auto;margin-top:0" aria-label="特效等級">
+                <option value="normal">喜氣</option>
+                <option value="bonus">驚喜</option>
+                <option value="grand">震撼</option>
+              </select>
+              <button type="button" class="btn-red" id="pzAdd">加入</button>
+            </div>
+            <p class="err hidden" id="pzErr" role="alert"></p>
           </div>
         </section>
 
@@ -357,6 +431,9 @@
       var settings = null;
       var sentVersion = 0;
       var formFilled = false;
+      var prizes = [];        // 獎項清單（依順序）
+      var formPrizeId = "";   // 表單目前對應的獎項清單項目（手動改名稱就斷開）
+      var sentCmdId = "";     // 最近送出的遙控指令，用來看抽獎頁有沒有因為忙碌而略過
 
       // ---------- 登入 ----------
       var started = false;
@@ -411,9 +488,13 @@
             var s = settings || Store.DEFAULT_SETTINGS;
             $("prizeInput").value = s.prize;
             $("countInput").value = String(s.count);
+            $("tierSelect").value = s.tier;
+            $("uniqueSelect").value = s.unique;
+            formPrizeId = s.prizeId;
           }
         }, onErr);
         Store.watch(R + "/stage", function (raw) { stage = raw; renderStage(); }, onErr);
+        Store.watch(R + "/prizes", function (raw) { prizes = Store.prizesToList(raw); renderPrizes(); renderStage(); }, onErr);
         Store.watch(R + "/roster", function (raw) {
           roster = raw || {};
           rosterList = Store.rosterToList(roster);
@@ -428,7 +509,7 @@
         }, onErr);
         Store.watch(R + "/draws", function (raw) {
           draws = Store.drawsToList(raw);
-          renderWinners(); renderRoster(); renderStage();
+          renderWinners(); renderRoster(); renderStage(); renderPrizes();
         }, onErr);
       }
 
@@ -560,6 +641,11 @@
       function readCount() { return Math.floor(Number($("countInput").value)); }
       function setCount(n) { $("countInput").value = String(Math.max(1, Math.min(999, n || 1))); }
       $("countInput").addEventListener("input", function () { this.value = this.value.replace(/\D/g, "").slice(0, 3); });
+      // 手動改了獎項名稱：就不再算是獎項清單裡的那一項（不扣它的名額）
+      $("prizeInput").addEventListener("input", function () {
+        var p = findPrize(formPrizeId);
+        if (p && this.value.trim() !== p.name) formPrizeId = "";
+      });
       $("minusBtn").addEventListener("click", function () { setCount((readCount() || 1) - 1); });
       $("plusBtn").addEventListener("click", function () { setCount((readCount() || 0) + 1); });
       document.querySelectorAll(".quick button").forEach(function (b) {
@@ -578,7 +664,8 @@
         if (!(count >= 1 && count <= 999)) { showMsg("formErr", "抽取人數要是 1～999 的整數", true); return; }
         showMsg("formErr", "");
         // version 用時間戳記；抽獎頁回報的 stage.version 對得上，就代表收到這一版
-        var s = { prize: prize, count: count, version: Date.now(), updatedAt: Date.now() };
+        var s = { prize: prize, count: count, version: Date.now(), updatedAt: Date.now(),
+          tier: $("tierSelect").value, prizeId: formPrizeId, unique: $("uniqueSelect").value };
         var upd = {};
         upd[R + "/settings"] = s;
         sentVersion = s.version;
@@ -592,13 +679,108 @@
         }, 4000);
       });
 
-      // 遙控抽獎：寫一筆指令，抽獎頁收到就開始抽
+      // 遙控指令：寫一筆到 command，抽獎頁收到就執行（draw／sound／music）
+      // extraUpd：要跟指令一起寫入的其他資料（例如補抽時把取消資格的紀錄標成已補抽）
+      function sendCommand(cmd, extraUpd) {
+        var upd = extraUpd || {};
+        cmd.id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+        cmd.at = Date.now();
+        sentCmdId = cmd.id;
+        upd[R + "/command"] = cmd;
+        showMsg("cmdMsg", "");
+        return save(upd);
+      }
+      // 遙控抽獎：抽獎頁收到就開始抽
       $("remoteDrawBtn").addEventListener("click", function () {
-        var upd = {};
-        upd[R + "/command"] = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), type: "draw", at: Date.now() };
         $("remoteDrawBtn").disabled = true; // 等抽獎頁回報狀態再解鎖
-        save(upd).catch(function () { $("remoteDrawBtn").disabled = false; });
+        sendCommand({ type: "draw" }).catch(function () { $("remoteDrawBtn").disabled = false; });
         setTimeout(renderStage, 5000); // 抽獎頁沒回應時，5 秒後恢復按鈕
+      });
+      // 現場控制：音效開關、背景音樂
+      $("soundOnBtn").addEventListener("click", function () { sendCommand({ type: "sound", on: true }); });
+      $("soundOffBtn").addEventListener("click", function () { sendCommand({ type: "sound", on: false }); });
+      document.querySelectorAll("[data-music]").forEach(function (b) {
+        b.addEventListener("click", function () { sendCommand({ type: "music", action: b.getAttribute("data-music") }); });
+      });
+
+      // ---------- 獎項清單 ----------
+      function findPrize(id) { for (var i = 0; i < prizes.length; i++) if (prizes[i].id === id) return prizes[i]; return null; }
+      function remainOf(p) { return Math.max(0, p.total - Store.usedOf(p.id, draws)); }
+      // 下一個獎項：排在目前獎項後面、還有名額的第一個（目前沒對應清單時，從頭找）
+      function nextPrizeAfter(id) {
+        var idx = -1;
+        prizes.forEach(function (p, i) { if (p.id === id) idx = i; });
+        for (var i = idx + 1; i < prizes.length; i++) if (remainOf(prizes[i]) > 0) return prizes[i];
+        return null;
+      }
+      // 選用：帶進表單並直接同步（人數＝剩餘名額，最多 10 位一次）
+      function usePrize(p) {
+        formPrizeId = p.id;
+        $("prizeInput").value = p.name;
+        $("tierSelect").value = p.tier;
+        setCount(Math.max(1, Math.min(remainOf(p), 10)));
+        $("confirmBtn").click();
+      }
+      function renderPrizes() {
+        var box = $("prizeList");
+        box.innerHTML = "";
+        if (!prizes.length) { box.appendChild(el("p", "hint", "還沒有獎項清單。不建也可以，直接用上面的表單抽。")); return; }
+        var curId = settings ? settings.prizeId : "";
+        prizes.forEach(function (p, i) {
+          var row = el("div", "pz-row" + (p.id === curId ? " current" : ""));
+          var up = el("button", "btn-line pz-ord", "↑"); up.type = "button"; up.disabled = i === 0; up.setAttribute("aria-label", "往上移");
+          var dn = el("button", "btn-line pz-ord", "↓"); dn.type = "button"; dn.disabled = i === prizes.length - 1; dn.setAttribute("aria-label", "往下移");
+          up.addEventListener("click", function () { swapOrder(i, i - 1); });
+          dn.addEventListener("click", function () { swapOrder(i, i + 1); });
+          var nm = el("input", "field pz-n"); nm.value = p.name; nm.maxLength = 30; nm.setAttribute("aria-label", "獎項名稱");
+          nm.addEventListener("change", function () { var v = nm.value.trim(); if (v) savePrize(p.id, { name: v }); else nm.value = p.name; });
+          var tt = el("input", "field pz-t"); tt.value = String(p.total); tt.inputMode = "numeric"; tt.setAttribute("aria-label", "名額");
+          tt.addEventListener("change", function () { var n = Math.floor(Number(tt.value)); if (n >= 1 && n <= 999) savePrize(p.id, { total: n }); else tt.value = String(p.total); });
+          var tr = el("select", "field"); tr.style.cssText = "width:auto;margin-top:0"; tr.setAttribute("aria-label", "特效等級");
+          [["normal", "喜氣"], ["bonus", "驚喜"], ["grand", "震撼"]].forEach(function (o) { var op = el("option", "", o[1]); op.value = o[0]; tr.appendChild(op); });
+          tr.value = p.tier;
+          tr.addEventListener("change", function () { savePrize(p.id, { tier: tr.value }); });
+          var used = Store.usedOf(p.id, draws);
+          var q = el("span", "pz-q", "已抽 " + used + "／" + p.total);
+          var use = el("button", "btn-red", p.id === curId ? "使用中" : "選用"); use.type = "button";
+          use.disabled = remainOf(p) === 0 && p.id !== curId;
+          use.addEventListener("click", function () { usePrize(p); });
+          var del = el("button", "btn-line red", "刪除"); del.type = "button";
+          del.addEventListener("click", function () {
+            if (!window.confirm("刪除獎項「" + p.name + "」？已抽出的中獎紀錄不會被刪。")) return;
+            var u = {}; u[R + "/prizes/" + p.id] = null; save(u);
+          });
+          [up, dn, nm, tt, tr, q, use, del].forEach(function (x) { row.appendChild(x); });
+          box.appendChild(row);
+        });
+      }
+      function savePrize(id, fields) {
+        var u = {};
+        Object.keys(fields).forEach(function (k) { u[R + "/prizes/" + id + "/" + k] = fields[k]; });
+        return save(u);
+      }
+      function swapOrder(i, j) {
+        if (j < 0 || j >= prizes.length) return;
+        var u = {};
+        u[R + "/prizes/" + prizes[i].id + "/order"] = prizes[j].order;
+        u[R + "/prizes/" + prizes[j].id + "/order"] = prizes[i].order;
+        if (prizes[i].order === prizes[j].order) { u[R + "/prizes/" + prizes[i].id + "/order"] = prizes[j].order + (j > i ? 1 : -1); }
+        save(u);
+      }
+      $("pzAdd").addEventListener("click", function () {
+        var name = $("pzName").value.trim();
+        var total = Math.floor(Number($("pzTotal").value));
+        if (!name) { showMsg("pzErr", "請填獎項名稱", true); return; }
+        if (!(total >= 1 && total <= 999)) { showMsg("pzErr", "名額要是 1～999 的整數", true); return; }
+        showMsg("pzErr", "");
+        var maxOrder = prizes.reduce(function (m, p) { return Math.max(m, p.order); }, 0);
+        var u = {};
+        u[R + "/prizes/" + Store.newId()] = { name: name, total: total, tier: $("pzTier").value, order: maxOrder + 1 };
+        save(u).then(function () { $("pzName").value = ""; $("pzTotal").value = ""; });
+      });
+      $("nextPrizeBtn").addEventListener("click", function () {
+        var n = nextPrizeAfter(settings ? settings.prizeId : "");
+        if (n) usePrize(n);
       });
 
       function renderStage() {
@@ -608,10 +790,21 @@
         $("stagePhase").textContent = phaseText;
         $("nowPrize").textContent = stage ? stage.prize : "—";
         $("nowCount").textContent = stage ? stage.count + " 位" : "—";
-        var won = {};
-        draws.forEach(function (d) { won[d.number] = true; });
-        var left = rosterList.filter(function (p) { return !won[p.number]; }).length;
+        var left = Store.eligiblePool(rosterList, draws, settings ? settings.unique : "ticket").length;
         $("nowRemain").textContent = left + " / " + rosterList.length;
+        // 本獎項名額與下一個獎項
+        var cur = findPrize(settings ? settings.prizeId : "");
+        $("nowQuota").textContent = cur ? remainOf(cur) + " / " + cur.total : "（未對應獎項清單）";
+        var nxt = nextPrizeAfter(cur ? cur.id : "");
+        $("nextPrize").textContent = nxt ? nxt.name : (prizes.length ? "（沒有了）" : "—");
+        show("nextPrizeBtn", !!nxt && !busy);
+        $("nextPrizeBtn").textContent = nxt ? "切換到下一個獎項：" + nxt.name + (cur && remainOf(cur) === 0 ? "（本獎項已抽完）" : "") : "";
+        // 防誤觸回報：抽獎中送來的遙控指令會被抽獎頁略過
+        if (stage && stage.lastCmd && stage.lastCmd.id === sentCmdId && stage.lastCmd.result === "busy") {
+          showMsg("cmdMsg", "抽獎頁正在抽獎，剛剛的遙控指令已略過（防止重複操作）。", true);
+          sentCmdId = "";
+        }
+        $("musicNow").textContent = stage && stage.music && stage.music.title ? "・🎵 " + (stage.music.playing ? "播放中：" : "暫停：") + stage.music.title : "";
         $("remoteDrawBtn").disabled = !!busy || !stage;
         $("remoteDrawBtn").textContent = busy ? "抽獎中…" : "遙控：開始抽獎";
         if (sentVersion && stage && stage.version === sentVersion) {
@@ -832,7 +1025,18 @@
         save(upd);
       });
 
-      // ---------- 各獎項得主 ----------
+      // ---------- 各獎項得主（含未到場處理） ----------
+      var selDrawId = null; // 目前點開動作列的那位得主
+      var STATUS_TEXT = { "": "", kept: "未到場・保留", cancelled: "已取消資格" };
+      function setDrawStatus(d, status) {
+        var u = {};
+        u[R + "/draws/" + d.id + "/status"] = status || null;
+        // 取消資格：民眾查詢頁也要查不到；恢復：補回查詢資料
+        if (status === "cancelled") u[P + "/" + d.number] = null;
+        else if (d.status === "cancelled") u[P + "/" + d.number] = { prize: d.prize, time: d.time };
+        if (status !== "cancelled") u[R + "/draws/" + d.id + "/redrawn"] = null;
+        save(u);
+      }
       function renderWinners() {
         var order = [], groups = {};
         // draws 是新的在前；分組後組內改成抽出順序
@@ -841,25 +1045,67 @@
           if (!groups[p]) { groups[p] = []; order.push(p); }
           groups[p].push(d);
         });
+        var busy = stage && (stage.phase === "waving" || stage.phase === "rolling");
         var ul = $("groups");
         ul.innerHTML = "";
         order.forEach(function (p) {
+          var list = groups[p];
           var li = el("li");
+          var valid = list.filter(function (d) { return d.status !== "cancelled"; }).length;
           var t = el("div", "group-title font-display", p);
-          t.appendChild(el("small", "", groups[p].length + " 位"));
+          t.appendChild(el("small", "", valid + " 位" + (valid !== list.length ? "（另 " + (list.length - valid) + " 位取消資格）" : "")));
           li.appendChild(t);
           var names = el("div", "names");
-          groups[p].slice().reverse().forEach(function (d) {
-            var c = el("span", "chip", (d.claimed ? "✓ " : "") + d.name);
+          var selected = null;
+          list.slice().reverse().forEach(function (d) {
+            var c = el("button", "chip" + (d.status ? " " + d.status : "") + (d.id === selDrawId ? " sel" : ""), (d.claimed ? "✓ " : d.status === "kept" ? "⏸ " : "") + d.name);
+            c.type = "button";
             c.appendChild(el("em", "", d.number));
-            if (d.claimed) c.title = "已兌獎";
+            c.title = (d.claimed ? "已兌獎" : STATUS_TEXT[d.status] || "點一下：未到場處理");
+            c.addEventListener("click", function () { selDrawId = selDrawId === d.id ? null : d.id; renderWinners(); });
+            if (d.id === selDrawId) selected = d;
             names.appendChild(c);
           });
           li.appendChild(names);
+          // 動作列：保留／取消資格／恢復
+          if (selected) {
+            var bar = el("div", "win-actions");
+            bar.appendChild(el("b", "", selected.name + " " + selected.number + (selected.status ? "（" + STATUS_TEXT[selected.status] + "）" : "")));
+            var d0 = selected;
+            function act(label, cls, status) {
+              var b = el("button", cls, label); b.type = "button";
+              b.addEventListener("click", function () { selDrawId = null; setDrawStatus(d0, status); });
+              bar.appendChild(b);
+            }
+            if (d0.claimed) bar.appendChild(el("span", "hint", "已兌獎，不能取消資格"));
+            else {
+              if (d0.status !== "kept") act("未到場・保留", "btn-line", "kept");
+              if (d0.status !== "cancelled") act("取消資格", "btn-line red", "cancelled");
+              if (d0.status) act("恢復正常", "btn-line", "");
+            }
+            li.appendChild(bar);
+          }
+          // 補抽：取消資格、還沒補抽過的人數
+          var pending = list.filter(function (d) { return d.status === "cancelled" && !d.redrawn; });
+          if (pending.length) {
+            var rb = el("button", "btn-red", "補抽 " + pending.length + " 位（" + p + "）");
+            rb.type = "button";
+            rb.style.marginTop = "0.5rem";
+            rb.disabled = !!busy;
+            rb.addEventListener("click", function () {
+              if (!window.confirm("要在抽獎頁補抽 " + pending.length + " 位「" + p + "」嗎？")) return;
+              var u = {};
+              pending.forEach(function (d) { u[R + "/draws/" + d.id + "/redrawn"] = true; });
+              var src = pending[0];
+              sendCommand({ type: "draw", redraw: { count: pending.length, prize: src.prize, prizeId: src.prizeId || "", tier: src.tier || "normal" } }, u);
+            });
+            li.appendChild(rb);
+          }
           ul.appendChild(li);
         });
         show("groupsEmpty", !draws.length);
-        $("winCount").textContent = draws.length ? "共 " + draws.length + " 位" : "";
+        var validAll = draws.filter(function (d) { return d.status !== "cancelled"; }).length;
+        $("winCount").textContent = draws.length ? "共 " + validAll + " 位" : "";
         $("exportBtn").disabled = !draws.length;
       }
 
@@ -872,13 +1118,14 @@
             "序號": d.number,
             "姓名": d.name,
             "抽出時間": new Date(d.time).toLocaleString("zh-TW", { hour12: false }),
+            "狀態": STATUS_TEXT[d.status] || "正常",
             "兌獎狀態": d.claimed ? "已兌獎" : "未兌獎",
             "兌獎時間": d.claimed ? new Date(d.claimed.at).toLocaleString("zh-TW", { hour12: false }) : "",
             "核對人員": d.claimed ? (d.claimed.by || "") : ""
           };
         });
         var ws = XLSX.utils.json_to_sheet(rows);
-        ws["!cols"] = [{ wch: 18 }, { wch: 8 }, { wch: 12 }, { wch: 22 }, { wch: 10 }, { wch: 22 }, { wch: 22 }];
+        ws["!cols"] = [{ wch: 18 }, { wch: 8 }, { wch: 12 }, { wch: 22 }, { wch: 14 }, { wch: 10 }, { wch: 22 }, { wch: 22 }];
         var wb = XLSX.utils.book_new();
         XLSX.utils.book_append_sheet(wb, ws, "中獎名單");
         XLSX.writeFile(wb, Store.room + "-中獎名單.xlsx");

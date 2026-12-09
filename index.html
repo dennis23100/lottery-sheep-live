@@ -109,7 +109,7 @@
 
       /* ---------- 中間主區（固定像素，跟著畫布一起縮放） ---------- */
       .center {
-        position: absolute; left: 140px; width: 940px; top: 146px; bottom: 140px;
+        position: absolute; left: 140px; width: 940px; top: 132px; bottom: 128px;
         display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; z-index: 2;
       }
 
@@ -131,7 +131,10 @@
         100% { transform: scale(1); }
       }
 
-      .stage-title { margin: 12px 0 0; font-size: 28px; font-weight: 700; letter-spacing: 0.2em; color: var(--accent); }
+      .stage-title { margin: 6px 0 0; font-size: 26px; font-weight: 700; letter-spacing: 0.2em; color: var(--accent); }
+      /* 獎項名額與下一個獎項（獎項清單有設定時才顯示） */
+      .prize-quota { display: block; margin-top: 4px; font-size: 19px; font-weight: 700; color: #7c2d12; letter-spacing: 0.05em; min-height: 0; }
+      .prize-quota:empty { display: none; }
 
       /* 拉霸機號碼框 */
       .drums-wrap {
@@ -186,8 +189,8 @@
         100% { transform: scale(1); filter: none; }
       }
 
-      .name-zone { margin-top: 10px; height: 122px; display: flex; align-items: center; justify-content: center; }
-      .name-rolling { margin: 0; font-size: 40px; font-weight: 700; color: var(--dim); }
+      .name-zone { margin-top: 6px; height: 150px; display: flex; align-items: center; justify-content: center; }
+      .name-rolling { margin: 0; font-size: 50px; font-weight: 700; color: var(--dim); }
       .name-idle { margin: 0; font-size: 28px; font-weight: 700; color: var(--dim); }
       /* 中獎橫幅 */
       .winner-banner {
@@ -197,14 +200,14 @@
         border: 3px double var(--gold-bright);
         box-shadow: 0 10px 24px rgba(74, 36, 16, 0.35);
       }
-      .winner-label { font-size: 18px; font-weight: 700; letter-spacing: 0.3em; color: #fff3c4; }
+      .winner-label { font-size: 21px; font-weight: 700; letter-spacing: 0.3em; color: #fff3c4; }
       .winner-names {
         margin: 2px 0 0; max-width: 860px; flex-shrink: 0; /* 不裁切：高度由 fitNames() 縮字控制 */
         display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 0.75em;
         font-weight: 900; line-height: 1.2; color: #fff; text-shadow: 0 2px 0 rgba(0, 0, 0, 0.25);
       }
       .winner-names span { white-space: nowrap; }
-      .winner-name { margin: 0; font-size: 58px; line-height: 1.15; font-weight: 900; color: #fff; text-shadow: 0 2px 0 rgba(0, 0, 0, 0.25); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 820px; }
+      .winner-name { margin: 0; font-size: 84px; line-height: 1.15; font-weight: 900; color: #fff; text-shadow: 0 2px 0 rgba(0, 0, 0, 0.25); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 820px; }
 
       .draw-btn {
         position: relative; overflow: hidden;
@@ -265,11 +268,92 @@
         display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 14px;
       }
       .board-card { border-radius: 14px; border: 2px solid var(--border); background: linear-gradient(to bottom, #fffdf6, #fff3c4); padding: 12px 14px; text-align: center; }
-      .board-card .num { font-size: 22px; font-weight: 900; letter-spacing: 0.15em; color: #7c2d12; }
-      .board-card .nm { font-size: 32px; font-weight: 900; color: var(--accent); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .board-card .num { font-size: 24px; font-weight: 900; letter-spacing: 0.15em; color: #7c2d12; }
+      .board-card .nm { font-size: 44px; font-weight: 900; color: var(--accent); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
       /* 彩帶紙花（鋪滿整個視窗） */
       #confetti { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 20; }
+
+      /* ---------- 特效分級（使用者建議 2） ---------- */
+      /* 驚喜模式：神秘禮盒蓋住號碼，揭曉時盒蓋彈開 */
+      .giftbox { position: absolute; inset: -14px -10px; z-index: 6; display: flex; align-items: center; justify-content: center; pointer-events: none; }
+      .giftbox.hidden { display: none; }
+      .gb-body {
+        position: relative; width: 100%; height: 100%; border-radius: 22px;
+        background: linear-gradient(135deg, #e11d48, #9f1239 60%, #7f1d1d);
+        border: 4px solid var(--gold-bright); box-shadow: 0 16px 30px rgba(74, 36, 16, 0.45), inset 0 3px 0 rgba(255, 255, 255, 0.3);
+        overflow: hidden;
+      }
+      .gb-body::before, .gb-body::after { content: ""; position: absolute; background: linear-gradient(to bottom, #fde68a, #d4a017); }
+      .gb-body::before { left: 50%; top: 0; bottom: 0; width: 56px; transform: translateX(-50%); }
+      .gb-body::after { top: 50%; left: 0; right: 0; height: 46px; transform: translateY(-50%); }
+      .gb-q { position: absolute; inset: 0; z-index: 1; display: flex; align-items: center; justify-content: center; font-size: 110px; font-weight: 900; color: #fff7d6; text-shadow: 0 4px 0 rgba(0,0,0,0.25); }
+      .gb-lid {
+        position: absolute; left: -16px; right: -16px; top: -34px; height: 54px; border-radius: 14px; z-index: 2;
+        background: linear-gradient(135deg, #f43f5e, #be123c); border: 4px solid var(--gold-bright);
+      }
+      .gb-bow { position: absolute; left: 50%; top: -58px; width: 120px; height: 56px; transform: translateX(-50%); }
+      .gb-bow::before, .gb-bow::after {
+        content: ""; position: absolute; top: 6px; width: 54px; height: 44px; border: 10px solid #fbbf24; border-radius: 50% 50% 10% 50%;
+      }
+      .gb-bow::before { left: 0; transform: rotate(-20deg); }
+      .gb-bow::after { right: 0; transform: rotate(20deg) scaleX(-1); }
+      .giftbox.shake .gb-body { animation: gb-shake 0.5s ease-in-out infinite; }
+      @keyframes gb-shake { 0%,100% { transform: rotate(0); } 25% { transform: rotate(-1.6deg) scale(1.01); } 75% { transform: rotate(1.6deg) scale(1.01); } }
+      .giftbox.open .gb-lid { animation: gb-lid 0.8s cubic-bezier(0.2, 0.9, 0.3, 1) forwards; }
+      .giftbox.open .gb-body { animation: gb-fade 0.7s 0.25s ease-in forwards; }
+      @keyframes gb-lid { to { transform: translateY(-240px) rotate(-28deg); opacity: 0; } }
+      @keyframes gb-fade { to { transform: scale(1.25); opacity: 0; } }
+      .gift-rays {
+        position: absolute; left: 50%; top: 50%; width: 900px; height: 900px; margin: -450px 0 0 -450px; z-index: 0; pointer-events: none;
+        background: repeating-conic-gradient(rgba(255, 236, 160, 0.55) 0 8deg, transparent 8deg 20deg);
+        -webkit-mask: radial-gradient(circle, #000 0 20%, transparent 62%); mask: radial-gradient(circle, #000 0 20%, transparent 62%);
+        animation: rays-in 1.6s ease-out forwards;
+      }
+      @keyframes rays-in { from { transform: scale(0.2) rotate(0); opacity: 1; } to { transform: scale(1.2) rotate(40deg); opacity: 0; } }
+
+      /* 震撼模式：全場倒數、雙聚光燈掃射、逐碼揭曉放大 */
+      .countdown { position: fixed; inset: 0; z-index: 25; display: flex; align-items: center; justify-content: center; pointer-events: none; background: radial-gradient(circle at 50% 50%, rgba(40, 10, 0, 0.35), rgba(20, 4, 0, 0.82)); }
+      .countdown.hidden { display: none; }
+      .cd-num { font-family: "Noto Serif TC", serif; font-weight: 900; font-size: 34vmin; color: #ffe08a; text-shadow: 0 0 40px rgba(255, 200, 60, 0.9), 0 8px 0 #7f1d1d; animation: cd-pop 1s ease-out; }
+      @keyframes cd-pop { 0% { transform: scale(2.2); opacity: 0; } 25% { transform: scale(1); opacity: 1; } 85% { opacity: 1; } 100% { transform: scale(0.7); opacity: 0; } }
+      .cd-sub { position: absolute; bottom: 16vh; left: 0; right: 0; text-align: center; font-size: 4.2vmin; font-weight: 900; letter-spacing: 0.4em; color: #fff3c4; }
+      .beams { position: fixed; inset: 0; z-index: 1; pointer-events: none; opacity: 0; transition: opacity 0.6s; overflow: hidden; }
+      .beams.on { opacity: 1; }
+      .beam { position: absolute; bottom: -10vh; width: 34vw; height: 140vh; transform-origin: 50% 100%; background: linear-gradient(to top, rgba(255, 240, 180, 0.55), rgba(255, 240, 180, 0)); clip-path: polygon(45% 100%, 55% 100%, 100% 0, 0 0); mix-blend-mode: screen; }
+      .beam.l { left: 2vw; animation: beam-l 3.2s ease-in-out infinite alternate; }
+      .beam.r { right: 2vw; animation: beam-r 3.6s ease-in-out infinite alternate; }
+      @keyframes beam-l { from { transform: rotate(-28deg); } to { transform: rotate(22deg); } }
+      @keyframes beam-r { from { transform: rotate(28deg); } to { transform: rotate(-22deg); } }
+      .spotlight.grand { background: radial-gradient(ellipse 36% 46% at 42% 52%, transparent 0%, transparent 50%, rgba(30, 8, 0, 0.78) 100%); }
+      .drums-wrap.grand .drum.lock-bounce { animation: grand-lock 0.9s cubic-bezier(0.2, 1.6, 0.4, 1); }
+      @keyframes grand-lock {
+        0% { transform: scale(1); filter: brightness(2.2); box-shadow: 0 0 0 0 rgba(255, 215, 90, 1); }
+        35% { transform: scale(1.38); box-shadow: 0 0 40px 18px rgba(255, 215, 90, 0.85); }
+        70% { transform: scale(0.95); }
+        100% { transform: scale(1); filter: none; box-shadow: none; }
+      }
+
+      /* 背景音樂播放清單（🎵） */
+      .music-panel {
+        position: fixed; right: 14px; bottom: 58px; z-index: 31; width: min(380px, 92vw); max-height: 70vh; display: flex; flex-direction: column;
+        border-radius: 16px; border: 2px solid var(--gold); background: rgba(255, 253, 246, 0.97); box-shadow: 0 12px 30px rgba(74, 36, 16, 0.35);
+        font-family: "Noto Sans TC", sans-serif; color: #4a2410;
+      }
+      .music-panel.hidden { display: none; }
+      .mp-head { display: flex; align-items: center; justify-content: space-between; padding: 10px 14px; border-bottom: 1px solid var(--border); font-weight: 900; }
+      .mp-now { padding: 8px 14px 0; font-weight: 700; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .mp-ctrl { display: flex; align-items: center; gap: 6px; padding: 8px 14px; flex-wrap: wrap; }
+      .mp-ctrl button, .mp-foot button, .mp-head button { border: 1px solid var(--border); background: #fff; border-radius: 999px; padding: 4px 12px; font-size: 15px; font-weight: 700; color: #7c2d12; cursor: pointer; }
+      .mp-ctrl input[type=range] { flex: 1; min-width: 90px; accent-color: #b91c1c; }
+      .mp-list { list-style: none; margin: 0; padding: 0 8px; overflow: auto; flex: 1; }
+      .mp-list li { display: flex; align-items: center; gap: 6px; padding: 7px 8px; border-radius: 10px; cursor: pointer; font-size: 15px; }
+      .mp-list li:hover { background: #fff3c4; }
+      .mp-list li.cur { background: #fde68a; font-weight: 900; }
+      .mp-list .t { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .mp-list .src { font-size: 12px; color: #92400e; border: 1px solid var(--border); border-radius: 999px; padding: 0 6px; }
+      .mp-list .rm { border: none; background: none; color: #b91c1c; font-size: 16px; cursor: pointer; }
+      .mp-foot { display: flex; gap: 6px; flex-wrap: wrap; padding: 10px 14px; border-top: 1px solid var(--border); font-size: 13px; color: #92400e; align-items: center; }
 
       /* 提示 */
       .toast {
@@ -331,7 +415,7 @@
       .float-star { position: absolute; animation: float-star 1.6s ease-out infinite; z-index: 3; }
       @media (prefers-reduced-motion: reduce) {
         .wand-waving, .wand-idle, .sparkle, .float-star, .drum-glowing,
-        .petal, .drum.spinning .reel, .drum.lock-bounce, .prize-ribbon.flash,
+        .petal, .drum.spinning .reel, .drum.lock-bounce, .prize-ribbon.flash, .beam, .giftbox.shake .gb-body,
         .drums-wrap::before, .drums-wrap::after, .draw-btn, .draw-btn::after { animation: none; }
         .petals { display: none; }
       }
@@ -343,12 +427,36 @@
     <script src="theme-bg.js"></script>
     <div class="petals" id="petals" aria-hidden="true"></div>
     <div class="spotlight" id="spotlight" aria-hidden="true"></div>
+    <div class="beams" id="beams" aria-hidden="true"><span class="beam l"></span><span class="beam r"></span></div>
 
     <div class="top-controls">
       <span class="conn" id="conn"></span>
       <button type="button" id="fullscreenBtn" class="pill">全螢幕</button>
+      <button type="button" id="musicBtn" class="pill" aria-expanded="false" aria-controls="musicPanel">🎵 音樂</button>
       <button type="button" id="soundBtn" class="pill" aria-pressed="true">音效：開</button>
     </div>
+
+    <!-- 背景音樂播放清單：歌曲＝網站 assets/music 資料夾（自動讀取）＋這台電腦加入的歌 -->
+    <div class="music-panel hidden" id="musicPanel" role="dialog" aria-label="背景音樂">
+      <div class="mp-head"><span>🎵 背景音樂</span><button type="button" id="mpClose">關閉</button></div>
+      <div class="mp-now" id="mpNow">還沒播放</div>
+      <div class="mp-ctrl">
+        <button type="button" id="mpPrev" aria-label="上一首">⏮</button>
+        <button type="button" id="mpPlay" aria-label="播放或暫停">▶ 播放</button>
+        <button type="button" id="mpNext" aria-label="下一首">⏭</button>
+        <span aria-hidden="true">🔈</span><input type="range" id="mpVol" min="0" max="100" value="60" aria-label="音樂音量" />
+      </div>
+      <ul class="mp-list" id="mpList"></ul>
+      <div class="mp-foot">
+        <button type="button" id="mpAdd">＋ 從這台電腦加入</button>
+        <button type="button" id="mpReload">重新讀取資料夾</button>
+        <label style="display:inline-flex;align-items:center;gap:4px"><input type="checkbox" id="mpDuck" checked /> 抽獎時自動降低音量</label>
+        <input type="file" id="mpFile" accept="audio/*" multiple class="hidden" />
+      </div>
+    </div>
+
+    <!-- 震撼模式：全場倒數 -->
+    <div class="countdown hidden" id="countdown" aria-live="assertive"><span class="cd-num" id="cdNum">3</span><span class="cd-sub" id="cdSub">大獎即將揭曉</span></div>
 
     <div>
       <div class="stage" id="stage">
@@ -365,11 +473,14 @@
             <span class="font-display prize-name" id="prizeName">幸運獎</span>
             <span class="prize-count" id="prizeCount">本次抽出 1 位</span>
           </div>
+          <span class="prize-quota" id="prizeQuota"></span>
           <p class="font-display stage-title" id="stageTitle">幸運抽獎</p>
 
           <div class="drums-wrap" id="drumsWrap" aria-label="抽獎號碼 00000">
             <span id="revealStars"></span>
             <div class="drums" id="drums"></div>
+            <!-- 驚喜模式的神秘禮盒 -->
+            <div class="giftbox hidden" id="giftbox" aria-hidden="true"><div class="gb-body"><span class="gb-q">?</span></div><div class="gb-lid"><span class="gb-bow"></span></div></div>
           </div>
 
           <div class="name-zone" aria-live="polite" id="nameZone">
@@ -447,6 +558,9 @@
       var settings = Store.normalizeSettings(Store.DEFAULT_SETTINGS);
       var pendingSettings = null; // 抽獎中收到的新設定，這輪抽完再套用
       var loaded = { roster: false, draws: false, settings: false };
+      var prizes = [];            // 獎項清單（設定頁建立），用來算剩餘名額與下一個獎項
+      var drawTier = "normal";    // 這一輪的特效等級
+      var lastCmd = null;         // 最近一次遙控指令的處理結果（回報給設定頁，防誤觸提示用）
 
       var phase = "idle"; // idle | waving | rolling | revealed
       var digits = ["0", "0", "0", "0", "0"];
@@ -457,7 +571,7 @@
       var timers = [];
       var rollInterval = null;
 
-      function isBusy() { return phase === "waving" || phase === "rolling"; }
+      function isBusy() { return phase === "waving" || phase === "countdown" || phase === "rolling"; }
       function allLoaded() { return loaded.roster && loaded.draws && loaded.settings; }
       function wonNumbers() {
         var s = {};
@@ -469,9 +583,15 @@
         var b = draws[0].batch;
         return draws.filter(function (x) { return x.batch === b; });
       }
-      function remainingPool() {
-        var won = wonNumbers();
-        return participants.filter(function (p) { return !won[p.number]; });
+      // 還能抽的人：依設定頁的「重複中獎規則」（與設定頁共用 Store.eligiblePool，兩邊算法一致）
+      function remainingPool() { return Store.eligiblePool(participants, draws, settings.unique); }
+      function findPrize(id) { for (var i = 0; i < prizes.length; i++) if (prizes[i].id === id) return prizes[i]; return null; }
+      function remainOf(pz) { return Math.max(0, pz.total - Store.usedOf(pz.id, draws)); }
+      function nextPrizeAfter(id) {
+        var idx = -1;
+        prizes.forEach(function (pz, i) { if (pz.id === id) idx = i; });
+        for (var i = idx + 1; i < prizes.length; i++) if (remainOf(prizes[i]) > 0) return prizes[i];
+        return null;
       }
 
       // ---------- 號碼框（拉霸機） ----------
@@ -503,13 +623,22 @@
       function renderPrize() {
         $("prizeName").textContent = settings.prize;
         $("prizeCount").textContent = "本次抽出 " + settings.count + " 位";
+        // 獎項清單有對應時：顯示剩餘名額與下一個獎項（使用者建議 3：獎項管理）
+        var cur = findPrize(settings.prizeId);
+        var nxt = nextPrizeAfter(cur ? cur.id : "__none__");
+        var txt = "";
+        if (cur) txt = "名額剩 " + remainOf(cur) + " / " + cur.total + (nxt ? "　・　下一個獎項：" + nxt.name : "");
+        $("prizeQuota").textContent = txt;
       }
 
       function renderStage() {
+        var rollTitle = { normal: "好運滾動中…", bonus: "神秘禮物準備中…", grand: "震撼大獎・逐碼揭曉！" };
         $("stageTitle").textContent =
-          phase === "rolling" ? "好運滾動中…" :
+          phase === "rolling" ? rollTitle[drawTier] :
+          phase === "countdown" ? "全場倒數！" :
           phase === "waving" ? "揮動魔法棒…" :
           phase === "revealed" ? "恭喜中獎！" : "幸運抽獎";
+        $("drumsWrap").classList.toggle("grand", drawTier === "grand" && phase !== "idle");
 
         var sd = shownDigits();
         $("drumsWrap").setAttribute("aria-label", "抽獎號碼 " + sd.join(""));
@@ -523,7 +652,9 @@
           d.wasLocked = locked;
         });
 
-        $("spotlight").classList.toggle("on", phase === "rolling" || phase === "revealed");
+        $("spotlight").classList.toggle("on", phase === "rolling" || phase === "revealed" || phase === "countdown");
+        $("spotlight").classList.toggle("grand", drawTier === "grand" && phase !== "idle");
+        $("beams").classList.toggle("on", drawTier === "grand" && (phase === "countdown" || phase === "rolling" || phase === "revealed"));
 
         var stars = $("revealStars");
         if (phase === "revealed" && !stars.childNodes.length) {
@@ -550,7 +681,7 @@
         var busy = isBusy();
         var btn = $("drawBtn");
         btn.disabled = busy || !allLoaded();
-        btn.textContent = !allLoaded() ? "載入中…" : phase === "rolling" ? "抽獎中…" : phase === "waving" ? "魔法棒揮動中…" : "開始抽獎";
+        btn.textContent = !allLoaded() ? "載入中…" : phase === "rolling" || phase === "countdown" ? "抽獎中…" : phase === "waving" ? "魔法棒揮動中…" : "開始抽獎";
         $("wandImg").classList.toggle("wand-waving", busy);
         $("wandImg").classList.toggle("wand-idle", !busy);
         $("sparkles").classList.toggle("hidden", !busy);
@@ -585,9 +716,9 @@
       }
 
       // 姓名橫幅自動縮字：先依人數給起始字級，超過可用高度就每次縮 2px
-      var NAMES_MAX_H = 66; // 名字區可用高度：橫幅外框 122px 扣掉標籤列與內距
+      var NAMES_MAX_H = 90; // 名字區可用高度：橫幅外框 150px 扣掉標籤列與內距（使用者建議 1：名字放大）
       function fitNames(box, count) {
-        var size = count <= 3 ? 50 : count <= 6 ? 40 : count <= 10 ? 32 : 26;
+        var size = count <= 3 ? 68 : count <= 6 ? 54 : count <= 10 ? 44 : 34;
         box.style.fontSize = size + "px";
         // 只跟固定上限比（CSS 的 max-height 比這個多留 6px 緩衝，避免字體取整誤差把最後一行裁掉）
         while (box.scrollHeight > NAMES_MAX_H && size > 16) {
@@ -608,10 +739,180 @@
         toastTimer = setTimeout(function () { t.classList.remove("show"); }, isErr ? 6000 : 3200);
       }
 
+      // ---------- 🎵 背景音樂播放清單 ----------
+      // 歌曲來源：
+      //   1. 網站的 assets/music 資料夾：放在 GitHub Pages 時用 GitHub API 列出資料夾內容，
+      //      之後在 GitHub 上傳／刪除 mp3，清單自動跟著變；本機測試時讀資料夾列表頁。
+      //   2. 這台電腦加入的歌：存在瀏覽器 IndexedDB，只在這台電腦。
+      var music = (function () {
+        var audio = new Audio();
+        audio.preload = "auto";
+        var list = [];      // [{id, title, url, src: "site"|"local"}]
+        var cur = -1;
+        var vol = 0.6, ducked = false;
+        try { var v = Number(localStorage.getItem("lottery-sheep-music-vol")); if (v >= 0 && v <= 1 && localStorage.getItem("lottery-sheep-music-vol") !== null) vol = v; } catch (e) {}
+        var AUDIO_RE = /\.(mp3|m4a|aac|ogg|wav|flac)$/i;
+        function titleOf(name) { return decodeURIComponent(name).replace(AUDIO_RE, "").replace(/[【】]/g, "").trim(); }
+        function applyVol() { audio.volume = Math.max(0, Math.min(1, ducked && $("mpDuck").checked ? vol * 0.25 : vol)); }
+
+        // 讀網站資料夾的歌
+        function loadSite() {
+          var gh = /^([^.]+)\.github\.io$/i.exec(location.hostname);
+          var repo = location.pathname.split("/").filter(Boolean)[0];
+          var req;
+          if (gh && repo && !/\.html?$/i.test(repo)) {
+            req = fetch("https://api.github.com/repos/" + gh[1] + "/" + repo + "/contents/assets/music", { cache: "no-store" })
+              .then(function (r) { if (!r.ok) throw new Error("GitHub " + r.status); return r.json(); })
+              .then(function (arr) { return arr.filter(function (f) { return f.type === "file" && AUDIO_RE.test(f.name); }).map(function (f) { return f.name; }); });
+          } else {
+            // 本機（python http.server）：解析資料夾列表頁裡的連結
+            req = fetch("assets/music/", { cache: "no-store" }).then(function (r) { return r.text(); }).then(function (html) {
+              var names = [], re = /href="([^"]+)"/g, m;
+              while ((m = re.exec(html))) { var n = m[1].split("/").pop(); if (AUDIO_RE.test(n)) names.push(decodeURIComponent(n)); }
+              return names;
+            });
+          }
+          return req.then(function (names) {
+            names.sort(function (a, b) { return a.localeCompare(b, "zh-Hant"); });
+            return names.map(function (n) { return { id: "site:" + n, title: titleOf(n), url: "assets/music/" + encodeURIComponent(n), src: "site" }; });
+          }).catch(function () { return []; });
+        }
+
+        // 這台電腦加入的歌（IndexedDB）
+        var dbp = null;
+        function db() {
+          if (dbp) return dbp;
+          dbp = new Promise(function (res, rej) {
+            if (!window.indexedDB) { rej(new Error("no idb")); return; }
+            var r = indexedDB.open("lottery-sheep-music", 1);
+            r.onupgradeneeded = function () { r.result.createObjectStore("songs", { keyPath: "id" }); };
+            r.onsuccess = function () { res(r.result); };
+            r.onerror = function () { rej(r.error); };
+          });
+          return dbp;
+        }
+        function idb(mode, fn) {
+          return db().then(function (d) {
+            return new Promise(function (res, rej) {
+              var tx = d.transaction("songs", mode), st = tx.objectStore("songs");
+              var out = fn(st);
+              tx.oncomplete = function () { res(out && out.result !== undefined ? out.result : undefined); };
+              tx.onerror = function () { rej(tx.error); };
+            });
+          });
+        }
+        var localUrls = [];
+        function loadLocal() {
+          return idb("readonly", function (st) { return st.getAll(); }).then(function (rows) {
+            localUrls.forEach(function (u) { URL.revokeObjectURL(u); });
+            localUrls = [];
+            return (rows || []).sort(function (a, b) { return a.at - b.at; }).map(function (r) {
+              var u = URL.createObjectURL(r.blob); localUrls.push(u);
+              return { id: r.id, title: titleOf(r.name), url: u, src: "local" };
+            });
+          }).catch(function () { return []; });
+        }
+        function reload() {
+          var curId = cur >= 0 && list[cur] ? list[cur].id : null;
+          return Promise.all([loadSite(), loadLocal()]).then(function (r) {
+            list = r[0].concat(r[1]);
+            cur = -1;
+            list.forEach(function (x, i) { if (x.id === curId) cur = i; });
+            render();
+          });
+        }
+
+        function play(i) {
+          if (!list.length) { toast("播放清單是空的", true); return; }
+          if (i !== undefined) {
+            cur = (i + list.length) % list.length;
+            audio.src = list[cur].url;
+          } else if (cur < 0) { cur = 0; audio.src = list[0].url; }
+          applyVol();
+          var pr = audio.play();
+          if (pr && pr.catch) pr.catch(function () { toast("音樂沒有播出來：請先點一下抽獎頁畫面（瀏覽器規定）。", true); render(); });
+          render();
+        }
+        function pause() { audio.pause(); render(); }
+        function toggle() { if (audio.paused) play(); else pause(); }
+        audio.addEventListener("ended", function () { play(cur + 1); });
+        audio.addEventListener("play", function () { render(); reportStage(); });
+        audio.addEventListener("pause", function () { render(); reportStage(); });
+
+        function render() {
+          var playing = !audio.paused;
+          $("mpPlay").textContent = playing ? "⏸ 暫停" : "▶ 播放";
+          $("mpNow").textContent = cur >= 0 && list[cur] ? (playing ? "播放中：" : "暫停：") + list[cur].title : (list.length ? "共 " + list.length + " 首，按播放開始" : "清單是空的：把歌放進網站 assets/music 資料夾，或從這台電腦加入");
+          $("mpVol").value = String(Math.round(vol * 100));
+          var ul = $("mpList");
+          ul.innerHTML = "";
+          list.forEach(function (x, i) {
+            var li = el("li", i === cur ? "cur" : "");
+            li.appendChild(el("span", "", i === cur && playing ? "🔊" : "♪"));
+            li.appendChild(el("span", "t", x.title));
+            li.appendChild(el("span", "src", x.src === "site" ? "網站" : "本機"));
+            if (x.src === "local") {
+              var rm = el("button", "rm", "✕"); rm.type = "button"; rm.title = "從這台電腦移除";
+              rm.addEventListener("click", function (ev) {
+                ev.stopPropagation();
+                if (i === cur) { audio.pause(); cur = -1; }
+                idb("readwrite", function (st) { return st.delete(x.id); }).then(reload);
+              });
+              li.appendChild(rm);
+            }
+            li.addEventListener("click", function () { play(i); });
+            ul.appendChild(li);
+          });
+        }
+
+        $("mpPlay").addEventListener("click", toggle);
+        $("mpPrev").addEventListener("click", function () { play(cur - 1); });
+        $("mpNext").addEventListener("click", function () { play(cur + 1); });
+        $("mpVol").addEventListener("input", function () {
+          vol = Number(this.value) / 100; applyVol();
+          try { localStorage.setItem("lottery-sheep-music-vol", String(vol)); } catch (e) {}
+        });
+        $("mpDuck").addEventListener("change", applyVol);
+        $("mpReload").addEventListener("click", function () { reload().then(function () { toast("已重新讀取：共 " + list.length + " 首"); }); });
+        $("mpAdd").addEventListener("click", function () { $("mpFile").click(); });
+        $("mpFile").addEventListener("change", function () {
+          var files = Array.prototype.slice.call(this.files || []);
+          this.value = "";
+          if (!files.length) return;
+          idb("readwrite", function (st) {
+            files.forEach(function (f, k) { st.put({ id: "local:" + Date.now() + "-" + k + "-" + f.name, name: f.name, blob: f, at: Date.now() + k }); });
+          }).then(reload).then(function () { toast("已加入 " + files.length + " 首（存在這台電腦）"); }, function () { toast("這個瀏覽器不能存歌曲", true); });
+        });
+        function openPanel(on) {
+          $("musicPanel").classList.toggle("hidden", !on);
+          $("musicBtn").setAttribute("aria-expanded", on ? "true" : "false");
+        }
+        $("musicBtn").addEventListener("click", function () { openPanel($("musicPanel").classList.contains("hidden")); });
+        $("mpClose").addEventListener("click", function () { openPanel(false); });
+
+        reload();
+        return {
+          duck: function (on) { ducked = on; applyVol(); },
+          // 設定頁遙控
+          remote: function (action) {
+            if (action === "toggle") toggle();
+            else if (action === "next") play(cur + 1);
+            else if (action === "prev") play(cur - 1);
+            else if (action === "volup" || action === "voldown") {
+              vol = Math.max(0, Math.min(1, vol + (action === "volup" ? 0.1 : -0.1))); applyVol(); render();
+              try { localStorage.setItem("lottery-sheep-music-vol", String(vol)); } catch (e) {}
+              toast("音樂音量 " + Math.round(vol * 100) + "%");
+            }
+          },
+          state: function () { return { title: cur >= 0 && list[cur] ? list[cur].title : "", playing: !audio.paused }; }
+        };
+      })();
+
       // 回報設定頁：目前套用的設定與抽獎狀態（設定頁用來顯示「已套用」與鎖住遙控按鈕）
       function reportStage() {
         var upd = {};
-        upd[R + "/stage"] = { version: settings.version, prize: settings.prize, count: settings.count, phase: phase, at: Date.now() };
+        upd[R + "/stage"] = { version: settings.version, prize: settings.prize, count: settings.count, phase: phase, at: Date.now(),
+          lastCmd: lastCmd, music: music.state() };
         Store.commit(upd).catch(function () { /* 回報失敗不影響抽獎 */ });
       }
 
@@ -660,20 +961,76 @@
             });
           }
         }
-        function burst() {
+        function start() { if (!running) { running = true; requestAnimationFrame(tick); } }
+        // amount：1＝原本份量；喜氣模式用 0.6（簡單彩帶）
+        function burst(amount) {
           if (reducedMotion) return;
+          amount = amount || 1;
           resize();
           var s = Math.max(W, H) / 55;
-          spray(0, H, -Math.PI / 3.2, 0.7, 90, s);
-          spray(W, H, -Math.PI + Math.PI / 3.2, 0.7, 90, s);
-          setTimeout(function () { spray(W / 2, -10, Math.PI / 2, 2.2, 70, s * 0.35); }, 350);
-          if (!running) { running = true; requestAnimationFrame(tick); }
+          spray(0, H, -Math.PI / 3.2, 0.7, Math.round(90 * amount), s);
+          spray(W, H, -Math.PI + Math.PI / 3.2, 0.7, Math.round(90 * amount), s);
+          setTimeout(function () { spray(W / 2, -10, Math.PI / 2, 2.2, Math.round(70 * amount), s * 0.35); }, 350);
+          start();
+        }
+        // 金色星光：從號碼框附近往上飄的小金點（喜氣模式）
+        function goldStars(n) {
+          if (reducedMotion) return;
+          resize();
+          for (var i = 0; i < n; i++) {
+            parts.push({ x: W * (0.25 + Math.random() * 0.45), y: H * (0.45 + Math.random() * 0.2), vx: (Math.random() - 0.5) * 3, vy: -3 - Math.random() * 5,
+              spark: true, life: 1, decay: 0.012 + Math.random() * 0.012, r: 2 + Math.random() * 3, color: Math.random() < 0.5 ? "#ffe08a" : "#f5c542", g: 0.06 });
+          }
+          start();
+        }
+        // 大型煙火：在畫面上方隨機位置連續炸開（震撼模式）
+        function fireworks(times) {
+          if (reducedMotion) return;
+          resize();
+          var pal = ["#ffd166", "#ff6b6b", "#f5c542", "#fff3c4", "#ff9f1c", "#f472b6"];
+          for (var k = 0; k < times; k++) {
+            (function (k) {
+              setTimeout(function () {
+                var cx = W * (0.15 + Math.random() * 0.7), cy = H * (0.12 + Math.random() * 0.35);
+                var col = pal[(Math.random() * pal.length) | 0];
+                var n = 70, sp = Math.max(W, H) / 260;
+                for (var i = 0; i < n; i++) {
+                  var a = (i / n) * Math.PI * 2, v = sp * (0.6 + Math.random() * 0.6);
+                  parts.push({ x: cx, y: cy, vx: Math.cos(a) * v, vy: Math.sin(a) * v, spark: true, life: 1, decay: 0.011 + Math.random() * 0.008, r: 2.4, color: col, g: 0.045 });
+                }
+                start();
+              }, k * 420);
+            })(k);
+          }
+        }
+        // 金幣雨：持續一段時間從上方落下金幣（震撼模式）
+        function coinRain(ms) {
+          if (reducedMotion) return;
+          resize();
+          var until = Date.now() + ms;
+          (function drop() {
+            for (var i = 0; i < 6; i++) {
+              parts.push({ x: Math.random() * W, y: -20, vx: (Math.random() - 0.5) * 1.5, vy: 2 + Math.random() * 3, w: 0, h: 0,
+                rot: 0, vr: 0, coin: true, tilt: Math.random() * Math.PI, big: true });
+            }
+            start();
+            if (Date.now() < until) setTimeout(drop, 90);
+          })();
         }
         function tick() {
           ctx.clearRect(0, 0, W, H);
           for (var i = parts.length - 1; i >= 0; i--) {
             var p = parts[i];
-            p.vy += 0.32;
+            if (p.spark) { // 煙火／星光：慢慢變淡
+              p.vy += p.g; p.vx *= 0.985; p.vy *= 0.985; p.x += p.vx; p.y += p.vy; p.life -= p.decay;
+              if (p.life <= 0) { parts.splice(i, 1); continue; }
+              ctx.globalAlpha = Math.max(0, p.life);
+              ctx.fillStyle = p.color;
+              ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.fill();
+              ctx.globalAlpha = 1;
+              continue;
+            }
+            p.vy += p.big ? 0.12 : 0.32;
             p.vx *= 0.985; p.vy *= 0.985;
             p.x += p.vx; p.y += p.vy;
             p.rot += p.vr; p.tilt += 0.12;
@@ -684,9 +1041,10 @@
             if (p.coin) {
               ctx.scale(Math.abs(Math.cos(p.tilt)) + 0.15, 1);
               ctx.fillStyle = "#d4a017";
-              ctx.beginPath(); ctx.arc(0, 0, 7, 0, Math.PI * 2); ctx.fill();
+              var cr = p.big ? 13 : 7;
+              ctx.beginPath(); ctx.arc(0, 0, cr, 0, Math.PI * 2); ctx.fill();
               ctx.fillStyle = "#f5c542";
-              ctx.beginPath(); ctx.arc(0, 0, 4.5, 0, Math.PI * 2); ctx.fill();
+              ctx.beginPath(); ctx.arc(0, 0, cr * 0.64, 0, Math.PI * 2); ctx.fill();
             } else {
               ctx.scale(1, Math.cos(p.tilt));
               ctx.fillStyle = p.color;
@@ -698,7 +1056,7 @@
           else { running = false; ctx.clearRect(0, 0, W, H); }
         }
         window.addEventListener("resize", function () { if (running) resize(); });
-        return { burst: burst };
+        return { burst: burst, goldStars: goldStars, fireworks: fireworks, coinRain: coinRain };
       })();
 
       // ---------- 音效：Web Audio 優先，<audio> 備援（沿用原版） ----------
@@ -767,33 +1125,65 @@
         return a.slice(0, n);
       }
 
-      function startDraw() {
-        if (isBusy() || !allLoaded()) return;
+      // 三種特效的時間表（使用者建議 2）。總長＝wave＋countdown＋first＋位數×step＋260ms
+      //   喜氣 normal ≈ 4 秒、驚喜 bonus ≈ 6.2 秒、震撼 grand ≈ 11 秒
+      //   原版固定 wave 950／first 1500／step 380（約 4.6 秒），配合 6.8 秒抽獎音效
+      var TIMING = {
+        normal: { wave: 600, countdown: 0, first: 1300, step: 380 },
+        bonus: { wave: 900, countdown: 0, first: 2000, step: 600 },
+        grand: { wave: 700, countdown: 3000, first: 1600, step: 1100 }
+      };
+
+      // opts（補抽時由設定頁送來）：{count, prize, prizeId, tier}；沒給就用目前設定
+      function startDraw(opts) {
+        if (isBusy() || !allLoaded()) return false;
         closeBoard();
         if (participants.length === 0) {
           setNotice("名單是空的，請到設定頁匯入名單。");
-          return;
+          return false;
         }
-        var pool = remainingPool(); // 不重複中獎：以序號判斷（沿用原版）
+        var pool = remainingPool();
         if (pool.length === 0) {
-          setNotice("名單裡的序號都已經中獎了。");
-          return;
+          setNotice("名單裡的人都已經中獎了。");
+          return false;
         }
-        var n = Math.min(settings.count, pool.length);
-        setNotice(n < settings.count ? "只剩 " + pool.length + " 位還沒中獎，這次全部抽出。" : "");
+        var job = {
+          prize: opts ? opts.prize : settings.prize,
+          prizeId: opts ? (opts.prizeId || "") : settings.prizeId,
+          tier: opts ? (opts.tier || "normal") : settings.tier,
+          count: opts ? Math.max(1, Math.floor(Number(opts.count)) || 1) : settings.count,
+          redraw: !!opts
+        };
+        // 獎項清單有名額：最多只抽剩下的名額，抽完就停（取消資格的名額會空出來給補抽）
+        var pz = findPrize(job.prizeId);
+        var limit = pz ? remainOf(pz) : Infinity;
+        if (limit <= 0) {
+          setNotice("「" + job.prize + "」名額已經抽完了，請到設定頁切換下一個獎項。");
+          return false;
+        }
+        var want = Math.min(job.count, limit);
+        var n = Math.min(want, pool.length);
+        setNotice(n < want ? "只剩 " + pool.length + " 位可以抽，這次全部抽出。" : job.redraw ? "補抽 " + n + " 位" : "");
         clearTimers();
-        playDrawSound();
+        drawTier = TIERS_OK[job.tier] ? job.tier : "normal";
+        var T = TIMING[drawTier];
+        if (drawTier !== "grand") playDrawSound(); // 震撼模式等倒數完才放音效
+        music.duck(true);
         winners = pickRandom(pool, n);
-        winners.prize = settings.prize; // 鎖住這輪的獎項名稱
+        winners.prize = job.prize; // 鎖住這輪的獎項
+        winners.prizeId = job.prizeId;
+        winners.tier = drawTier;
         var first = winners[0];
         digits = shownDigits().slice();
         lockedCount = 0;
         phase = "waving";
+        $("giftbox").className = "giftbox hidden";
         renderStage();
         reportStage();
 
-        timers.push(setTimeout(function () {
+        function roll() {
           phase = "rolling";
+          if (drawTier === "bonus") $("giftbox").className = "giftbox shake"; // 禮盒蓋住號碼
           renderStage();
           var tick = 0;
           rollInterval = setInterval(function () { // 轉動中只換名字，數字交給 CSS 數字帶
@@ -810,12 +1200,37 @@
                 lockedCount = idx + 1;
                 digits = digits.map(function (d, j) { return j <= idx ? (first.number[j] || d) : d; });
                 renderStage();
-              }, 1500 + idx * 380));
+                if (drawTier === "grand") { beep(520 + idx * 90, 0.18); confetti.goldStars(18); } // 逐碼揭曉
+              }, T.first + idx * T.step));
             })(i);
           }
-          timers.push(setTimeout(function () { reveal(winners, numLen); }, 1500 + numLen * 380 + 260));
-        }, 950));
+          timers.push(setTimeout(function () { reveal(winners, numLen); }, T.first + numLen * T.step + 260));
+        }
+
+        timers.push(setTimeout(function () {
+          if (!T.countdown) { roll(); return; }
+          // 震撼模式：全場倒數 3、2、1
+          phase = "countdown";
+          renderStage();
+          reportStage();
+          $("countdown").classList.remove("hidden");
+          [3, 2, 1].forEach(function (k, i) {
+            timers.push(setTimeout(function () {
+              var num = $("cdNum");
+              num.textContent = String(k);
+              num.style.animation = "none"; void num.offsetWidth; num.style.animation = "";
+              beep(k === 1 ? 880 : 660, 0.25);
+            }, i * 1000));
+          });
+          timers.push(setTimeout(function () {
+            $("countdown").classList.add("hidden");
+            playDrawSound();
+            roll();
+          }, T.countdown));
+        }, T.wave));
+        return true;
       }
+      var TIERS_OK = { normal: 1, bonus: 1, grand: 1 };
 
       function reveal(list, numLen) {
         if (rollInterval !== null) { clearInterval(rollInterval); rollInterval = null; }
@@ -823,20 +1238,85 @@
         lockedCount = numLen;
         phase = "revealed";
         // 一次寫入：工作人員看的中獎紀錄 + 民眾查詢用的序號（不含姓名）
+        // 先存在這台電腦（離線暫存），雲端確認收到才刪掉 → 網路不穩也不會掉資料
         var batch = Date.now();
         var upd = {};
         list.forEach(function (w, k) {
-          upd[R + "/draws/" + Store.newId()] = { name: w.name, number: w.number, prize: list.prize, batch: batch, time: batch, seq: k };
+          upd[R + "/draws/" + Store.newId()] = { name: w.name, number: w.number, prize: list.prize, prizeId: list.prizeId || "", tier: list.tier, batch: batch, time: batch, seq: k };
           upd[P + "/" + w.number] = { prize: list.prize, time: batch };
         });
-        Store.commit(upd).catch(function (e) {
-          toast("中獎紀錄沒有存到雲端：" + e.message + "（畫面結果仍有效，請手動記下）", true);
-        });
+        durableCommit(upd);
         renderStage();
-        confetti.burst();
-        if (list.length > 1) timers.push(setTimeout(function () { openBoard(list); }, 900));
+        // 依等級放特效
+        if (list.tier === "bonus") {
+          var gb = $("giftbox");
+          gb.className = "giftbox open";
+          var rays = el("span", "gift-rays");
+          $("drumsWrap").appendChild(rays);
+          timers.push(setTimeout(function () { gb.className = "giftbox hidden"; if (rays.parentNode) rays.parentNode.removeChild(rays); }, 1700));
+          confetti.burst(1);
+          confetti.goldStars(40);
+        } else if (list.tier === "grand") {
+          confetti.burst(1.3);
+          confetti.fireworks(8);
+          confetti.coinRain(4500);
+        } else {
+          confetti.goldStars(30);
+          confetti.burst(0.6);
+        }
+        if (list.length > 1) timers.push(setTimeout(function () { openBoard(list); }, list.tier === "grand" ? 2200 : 900));
+        timers.push(setTimeout(function () { music.duck(false); }, 3000));
         reportStage();
         applyPendingSettings();
+      }
+
+      // ---------- 離線暫存（使用者建議 3：離線操作） ----------
+      // 每筆中獎寫入先記在 localStorage；雲端確認後才刪。重新整理或網路恢復時自動補傳。
+      var PENDING_KEY = "lottery-sheep-pending:" + Store.room;
+      function loadPending() { try { return JSON.parse(localStorage.getItem(PENDING_KEY)) || {}; } catch (e) { return {}; } }
+      function savePending(q) { try { localStorage.setItem(PENDING_KEY, JSON.stringify(q)); } catch (e) {} }
+      function pendingCount() { return Object.keys(loadPending()).length; }
+      function sendPending(id, upd) {
+        Store.commit(upd).then(function () {
+          var q = loadPending(); delete q[id]; savePending(q); renderConn();
+        }, function (e) {
+          // 沒權限之類的錯誤重送也沒用：丟掉並提示
+          var q = loadPending(); delete q[id]; savePending(q); renderConn();
+          toast("中獎紀錄沒有存到雲端：" + e.message + "（畫面結果仍有效，請手動記下）", true);
+        });
+      }
+      function durableCommit(upd) {
+        var id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+        var q = loadPending(); q[id] = upd; savePending(q);
+        renderConn();
+        sendPending(id, upd);
+      }
+      function flushPending() {
+        var q = loadPending();
+        Object.keys(q).forEach(function (id) { sendPending(id, q[id]); });
+      }
+      var online = true, everOnline = false;
+      function renderConn() {
+        if (Store.mode !== "firebase") return;
+        var n = pendingCount();
+        var c = $("conn");
+        c.classList.toggle("local", !online || n > 0);
+        c.textContent = !online ? "離線中" + (n ? "・已暫存 " + n + " 筆，恢復網路自動補傳" : "") :
+          n ? "補傳中（" + n + " 筆）" : "雲端連線" + (publicMode ? "・免登入" : "");
+      }
+
+      // 倒數嗶聲（Web Audio 合成，不用另外的音檔）
+      function beep(freq, sec) {
+        if (!soundOn || !audioCtx) return;
+        try {
+          var o = audioCtx.createOscillator(), g = audioCtx.createGain();
+          o.type = "triangle"; o.frequency.value = freq;
+          g.gain.setValueAtTime(0.0001, audioCtx.currentTime);
+          g.gain.exponentialRampToValueAtTime(0.35, audioCtx.currentTime + 0.02);
+          g.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + sec);
+          o.connect(g); g.connect(audioCtx.destination);
+          o.start(); o.stop(audioCtx.currentTime + sec + 0.05);
+        } catch (e) {}
       }
 
       // ---------- 多人結果看板 ----------
@@ -903,6 +1383,11 @@
           renderStage();
         }, onWatchError);
 
+        Store.watch(R + "/prizes", function (raw) {
+          prizes = Store.prizesToList(raw);
+          renderPrize();
+        }, onWatchError);
+
         Store.watch(R + "/roster", function (raw) {
           participants = Store.rosterToList(raw);
           loaded.roster = true;
@@ -921,23 +1406,42 @@
               toast("設定頁已整體重置");
             }
           }
+          renderPrize();
           renderStage();
         }, onWatchError);
+
+        // 連線狀態與離線補傳
+        Store.onConnection(function (on) {
+          online = on;
+          if (on) { everOnline = true; flushPending(); }
+          if (!on && !everOnline) return; // 剛打開還在連線中，不算離線
+          renderConn();
+        });
+        window.addEventListener("online", flushPending);
 
         // 遙控指令：只處理「打開這頁之後」才送來的指令
         Store.watch(R + "/command", function (cmd) {
           if (lastCommandId === null) { lastCommandId = (cmd && cmd.id) || ""; return; }
           if (!cmd || cmd.id === lastCommandId) return;
           lastCommandId = cmd.id;
-          if (cmd.type === "draw" && Date.now() - (cmd.at || 0) < 60000) {
-            if (isBusy()) return;
-            startDraw();
+          if (Date.now() - (cmd.at || 0) > 60000) return; // 太舊的指令不執行
+          if (cmd.type === "draw") {
+            // 防誤觸：抽獎中再收到抽獎指令就略過，並回報給設定頁
+            if (isBusy()) { lastCmd = { id: cmd.id, result: "busy" }; reportStage(); return; }
+            var ok = startDraw(cmd.redraw || null);
+            lastCmd = { id: cmd.id, result: ok ? "ok" : "skip" };
+            reportStage();
+          } else if (cmd.type === "sound") {
+            setSound(cmd.on !== false);
+          } else if (cmd.type === "music") {
+            music.remote(cmd.action);
           }
         }, onWatchError);
       }
 
       // ---------- 登入 ----------
       var currentEmail = "";
+      var publicMode = false;
       $("conn").textContent = Store.mode === "firebase" ? "雲端連線" : "本機測試模式";
       $("conn").classList.toggle("local", Store.mode !== "firebase");
       Store.onAuth(function (user) {
@@ -949,7 +1453,8 @@
           return;
         }
         currentEmail = user.email || "";
-        if (user.public) { $("conn").textContent = "雲端連線・免登入"; }
+        publicMode = !!user.public;
+        renderConn();
         $("loginRoot").classList.add("hidden");
         startWatching();
       });
@@ -968,13 +1473,16 @@
       if (deniedMsg) { $("loginErr").textContent = deniedMsg; $("loginErr").classList.remove("hidden"); }
 
       // ---------- 按鈕與鍵盤 ----------
-      $("drawBtn").addEventListener("click", startDraw);
-      $("soundBtn").addEventListener("click", function () {
-        soundOn = !soundOn;
-        this.textContent = soundOn ? "音效：開" : "音效：關";
-        this.setAttribute("aria-pressed", soundOn ? "true" : "false");
+      $("drawBtn").addEventListener("click", function () { startDraw(); }); // 不能直接傳 startDraw：點擊事件會被當成補抽參數
+      // 音效開關（本頁按鈕＋設定頁遙控共用）
+      function setSound(on) {
+        soundOn = on;
+        $("soundBtn").textContent = soundOn ? "音效：開" : "音效：關";
+        $("soundBtn").setAttribute("aria-pressed", soundOn ? "true" : "false");
         if (!soundOn) stopDrawSound();
-      });
+        toast(soundOn ? "抽獎音效：開" : "抽獎音效：關");
+      }
+      $("soundBtn").addEventListener("click", function () { setSound(!soundOn); });
       $("fullscreenBtn").addEventListener("click", function () {
         if (document.fullscreenElement) document.exitFullscreen();
         else if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(function () {});
